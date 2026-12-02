@@ -73,7 +73,12 @@ def extract_expansions(response_list):
 
 def passage_text(raw, answer_key):
     """Passage text of a hit, exactly as the original loop builds it from hit.raw."""
-    raw_df = json.loads(raw)
+    try:
+        raw_df = json.loads(raw)
+    except ValueError:   # added: indexes that store plain text, not JSON (e.g. Pyserini's prebuilt cast2019)
+        return raw
+    if not isinstance(raw_df, dict):
+        return raw
     text_list = [raw_df[k] for k in answer_key.split("|") if raw_df[k]]
     return "\t".join(text_list)
 

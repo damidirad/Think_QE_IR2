@@ -50,6 +50,10 @@ case $DATASET in
         CB=./coveragebench/data
         DATA_ARGS=(--index $CB/pyserini_indexes/crux --topics $CB/pyserini_queries/$DATASET.tsv
                    --qrels $CB/nugget_qrels/$DATASET.qrels --max_demo_len 512) ;;
+  cast2020)   # CoverageBench CAsT 2020 (snellius/prepare_cast.sh): Pyserini's prebuilt cast2019 index (MS MARCO + CAR)
+        CB=./coveragebench/data
+        DATA_ARGS=(--index $WORK/indexes/cast2019 --topics $CB/pyserini_queries/cast2020.tsv
+                   --qrels $CB/nugget_qrels/cast2020.qrels --max_demo_len 512) ;;
   *)    # BRIGHT. NB: the code detects BRIGHT by the string "bright" in --topics,
         # so keep the data under ./bright/ as the README does.
         DATA_ARGS=(--index ./bright/data/pyserini_indexes/$DATASET
@@ -116,7 +120,7 @@ for trec in sorted(glob.glob(f"{out}/bm25-aug*_result_retrieval.trec")):
 PY
 fi
 
-if [[ "$DATASET" == crux_* ]]; then
+if [[ "$DATASET" == crux_* || "$DATASET" == cast2020 ]]; then
   # Per-round coverage table (nDCG@10/20, alpha-nDCG@20, subtopic recall@20, R@100) next to the paper's baselines
   python snellius/coverage_eval.py rounds "$OUT" --write
 fi

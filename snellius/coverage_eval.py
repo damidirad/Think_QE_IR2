@@ -1,4 +1,5 @@
-"""Coverage evaluation for CoverageBench CRUX (MultiNews, DUC04); data from snellius/prepare_crux.sh.
+"""Coverage evaluation for CoverageBench CRUX (MultiNews, DUC04; snellius/prepare_crux.sh) and CAsT 2020
+(snellius/prepare_cast.sh).
 Metrics: utils/coverage_metrics.py (nDCG@10/20, alpha-nDCG@20, subtopic recall@20, R@100).
 
 Usage (repo root):
@@ -16,7 +17,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from utils.coverage_metrics import METRICS, evaluate  # noqa: E402
 
 D = "coveragebench/data"
-DATASETS = ["crux_multinews", "crux_duc04"]
+DATASETS = ["crux_multinews", "crux_duc04", "cast2020"]
+INDEX = {"crux_multinews": f"{D}/pyserini_indexes/crux", "crux_duc04": f"{D}/pyserini_indexes/crux",
+         "cast2020": os.environ.get("CAST_INDEX", f"/scratch-shared/{os.environ.get('USER', '')}/thinkqe/indexes/cast2019")}
+# cast2019 = Pyserini's prebuilt index of the CAsT v1 collection (MS MARCO + CAR), unpacked by snellius/prepare_cast.sh
 # CoverageBench paper (arXiv 2603.20034), Tables 2-3: (nDCG@20, alpha-nDCG@20, StRecall@20); None = not reported
 PAPER = {
     "crux_multinews": {"initial_bm25": (0.429, 0.469, 0.634), "initial_qwen3": (0.610, 0.648, 0.813),
@@ -25,6 +29,9 @@ PAPER = {
     "crux_duc04": {"initial_bm25": (0.448, 0.476, 0.659), "initial_qwen3": (0.701, 0.652, 0.814),
                    "rank1_bm25": (0.610, None, None), "rerank_bm25_qwen3": (0.524, None, None),
                    "rank1_qwen3": (0.754, None, None), "rerank_qwen3_qwen3": (0.713, None, None)},
+    "cast2020": {"initial_bm25": (0.475, 0.357, 0.577), "initial_qwen3": (0.700, 0.437, 0.597),
+                 "rank1_bm25": (0.584, 0.429, 0.639), "rerank_bm25_qwen3": (0.420, 0.321, 0.576),
+                 "rank1_qwen3": (0.704, 0.440, 0.619), "rerank_qwen3_qwen3": (0.675, 0.407, 0.600)},
 }
 SHORT = {"ndcg@10": "nDCG@10", "ndcg@20": "nDCG@20", "ndcg_graded@20": "nDCG@20-g", "alpha-ndcg@20": "a-nDCG@20",
          "strecall@20": "StRec@20", "recall@100": "R@100"}
@@ -53,8 +60,9 @@ def baselines(ds):
             yield name, evaluate(p, qrels_path(ds)), paper
 
 
-def bm25_search(dataset, out_path, index=f"{D}/pyserini_indexes/crux", hits=100, threads=16):
+def bm25_search(dataset, out_path, hits=100, threads=16):
     from pyserini.search.lucene import LuceneSearcher
+    index = INDEX[dataset]
     searcher = LuceneSearcher(index)
     searcher.set_bm25(0.9, 0.4)  # pyserini defaults (the paper: "BM25 (Pyserini, default parameters)")
     topics = [l.rstrip("\n").split("\t", 1) for l in open(f"{D}/pyserini_queries/{dataset}.tsv") if l.strip()]

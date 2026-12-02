@@ -109,6 +109,30 @@ Run and evaluate (dataset names `crux_multinews`, `crux_duc04`; detected by "cov
 Metrics (`utils/coverage_metrics.py`) reproduce all numbers the paper reports for its released runs. nDCG is binary
 (relevant = supports >= 1 nugget); alpha = 0.5. Upstream swaps the two `rank1_qwen3.run` files; `prepare_crux.sh` fixes it.
 
+### CoverageBench CAsT 2020
+25 information needs (CAsT 2020 topic descriptions), ~6 nuggets each: the retained conversation turns (manually
+rewritten utterance + canonical result passage). Collection: MS MARCO passages + TREC CAR paragraphs (38.4M), searched
+with Pyserini's prebuilt `cast2019` BM25 index, which `prepare_cast.sh` unpacks into `$WORK/indexes/cast2019` (21 GB).
+The paper's runs are JSON upstream and are converted to TREC runs; `coverage_eval.py` reproduces its BM25 and Qwen3-8B
+numbers exactly (reranker runs within 0.03, probably tie order).
+    bash snellius/prepare_cast.sh                       # login node: topics, nugget qrels, nuggets, paper runs, index
+    CHAIN=true BATCH=true EVAL_ARGS='--log_trajectory true --top_passages_format docids --top_passages_k 100' \
+        bash snellius/submit_runs.sh litellm/Qwen3.6 cast2020
+    sbatch snellius/crux_rag_eval.job $WORK/outputs/cast2020_Qwen3.6__batched_s0   # RAG: coverage only (no reference report)
+
+### CRUX RAG report evaluation (Qwen3.6 reports, gpt-oss-120b judge, UvA proxy)
+`snellius/crux_rag_eval.py` follows CRUX (arXiv 2506.20051, github.com/DylanJoo/crux): Qwen3.6 writes a ~300-word
+report from the request and the top-20 passages (CRUX's report prompt), and gpt-oss-120b rates per sub-question
+whether the report answers it (CRUX's 0-5 answerability prompt). Coverage = share of the answerable sub-questions
+(those in the nugget qrels) rated >= 3, as in CRUX. The report is also compared with CRUX's reference report
+(`DylanJHJ/crux`, downloaded by `prepare_crux.sh` into `coveragebench/data/reports/`): ROUGE-1/2/L, token F1,
+BERTScore and BRIGHT's "% of the reference content" judge. One-time: `pip install rouge-score==0.1.2` in `thinkqe_qwen3`.
+The job runs four conditions per run folder: closed book, BM25 top-20, ThinkQE top-20 and the reference report itself
+(upper bound; also gives our judge's agreement with the CRUX authors' Llama-3.3-70B ratings).
+
+    sbatch snellius/crux_rag_eval.job $WORK/outputs/crux_{multinews,duc04}_Qwen3.6__batched_s0 [-- --limit 5]
+    python snellius/crux_rag_eval.py summary $WORK/outputs/crux_{multinews,duc04}_Qwen3.6__batched_s0
+
 Monitor: `squeue -u $USER`; logs are `thinkqe_tqe_<dataset>_<model>_<jobid>.out` in the repo root.
 Outputs: `/scratch-shared/$USER/thinkqe/outputs/<dataset>_<model>/` (cleaned after ~14 days unused; copy what you keep).
 

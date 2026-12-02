@@ -1,0 +1,37 @@
+#!/bin/bash
+# RAG report evaluation on CoverageBench CRUX (snellius/crux_rag_eval.py) on a CPU node: reports (Qwen3.6) and judge
+# (gpt-oss-120b) run on the UvA LiteLLM proxy, only BERTScore runs locally. For every given CRUX run folder, all four
+# conditions are evaluated one after another: closed book, BM25 top-k (round 0), ThinkQE top-k (final round), and
+# CRUX's reference report (upper bound). From the repo root:
+#   sbatch snellius/crux_rag_eval.job $WORK/outputs/crux_multinews_Qwen3.6__batched_s0 $WORK/outputs/crux_duc04_Qwen3.6__batched_s0 [-- crux_rag_eval.py run args]
+#   e.g. a pilot on the first 5 topics:  ... -- --limit 5
+# API responses are cached, so a resubmitted job only sends what is missing.
+# Afterwards: python snellius/crux_rag_eval.py summary <run dirs>
+#SBATCH --job-name=crux_rag
+#SBATCH --partition=genoa
+#SBATCH --cpus-per-task=16
+#SBATCH --time=12:00:00
+#SBATCH --output=crux_rag_%j.out
+
+set -euo pipefail
+cd "$SLURM_SUBMIT_DIR"
+export MODEL=${MODEL:-litellm/Qwen3.6}   # selects the conda env (thinkqe_qwen3: openai, bert-score, rouge-score)
+source snellius/common.sh
+export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+
+DIRS=(); ARGS=()
+while [ $# -gt 0 ]; do
+  if [ "$1" = "--" ]; then shift; ARGS=("$@"); break; fi
+  DIRS+=("$1"); shift
+done
+[ ${#DIRS[@]} -gt 0 ] || { echo "usage: sbatch snellius/crux_rag_eval.job <crux run_dir>... [-- crux_rag_eval.py args]"; exit 1; }
+
+FAILED=()
+for d in "${DIRS[@]}"; do
+  for cond in "--k 0" "--round 0" "" "--oracle"; do
+    echo "=== $d ${cond:-(final round)}"
+    python -u snellius/crux_rag_eval.py run "$d" $cond ${ARGS[@]+"${ARGS[@]}"} || FAILED+=("$d ${cond:-final}")
+  done
+done
+[ ${#FAILED[@]} -eq 0 ] || echo "FAILED: ${FAILED[*]}"
+python snellius/crux_rag_eval.py summary "${DIRS[@]}" || true

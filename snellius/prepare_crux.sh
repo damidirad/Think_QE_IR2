@@ -41,4 +41,19 @@ if head -1 $D/paper_runs/crux_multinews.rank1_qwen3.run | grep -q '^duc04'; then
   mv $D/paper_runs/crux_duc04.rank1_qwen3.run $D/paper_runs/crux_multinews.rank1_qwen3.run
   mv $D/paper_runs/tmp.run $D/paper_runs/crux_duc04.rank1_qwen3.run
 fi
-wc -l $D/pyserini_corpus/crux/*.jsonl $D/pyserini_queries/crux_*.tsv $D/pyserini_qrels/crux_*.tsv
+# RAG report evaluation (snellius/crux_rag_eval.py): CRUX's reference ("oracle ground-truth") report per topic and its
+# answerability ratings by the CRUX authors' judge, from DylanJHJ/crux (Apache-2.0). Stored as {"id", "contents"} /
+# {"id", "rating"} (DUC04's report file names the text field "result").
+CRUX=https://huggingface.co/datasets/DylanJHJ/crux/resolve/main
+mkdir -p $D/reports $D/report_ratings
+for pair in crux-mds-multi_news:crux_multinews crux-mds-duc04:crux_duc04; do
+  src=${pair%%:*}; ds=${pair##*:}
+  curl -sfL $CRUX/$src/report/report.oracle.jsonl | python -c "
+import json, sys
+for line in sys.stdin:
+    r = json.loads(line)
+    print(json.dumps({'id': r['id'], 'contents': r.get('contents') or r.get('result')}, ensure_ascii=False))" \
+    > $D/reports/$ds.jsonl
+  curl -sfL -o $D/report_ratings/$ds.jsonl $CRUX/$src/judge/v2/ratings.Llama-3.3-70B-Instruct.oracle-1.jsonl
+done
+wc -l $D/pyserini_corpus/crux/*.jsonl $D/pyserini_queries/crux_*.tsv $D/pyserini_qrels/crux_*.tsv $D/reports/*.jsonl

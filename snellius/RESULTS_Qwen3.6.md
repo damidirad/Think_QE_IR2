@@ -1,22 +1,51 @@
-# ThinkQE results: Qwen3.6 (UvA LiteLLM API) on TREC DL, BRIGHT and CoverageBench CRUX, plus BrowseComp-Plus
+# ThinkQE results: Qwen3.6 (UvA LiteLLM API) on TREC DL, BRIGHT and CoverageBench (CRUX, CAsT 2020), plus BrowseComp-Plus
 
-Status 2026-11-23: all runs finished. Every run, including BrowseComp-Plus and CRUX, passed `snellius/check_trajectory.py` (`check_trajectory_report.txt` in each run folder).
+Status 2026-12-02: all runs finished. Every run, including BrowseComp-Plus, CRUX and CAsT, passed `snellius/check_trajectory.py` (`check_trajectory_report.txt` in each run folder).
 
 - **ThinkQE retrieval runs:** 9 of 9 done (TREC DL19, DL20 and the 7 BRIGHT StackExchange domains).
-- **CoverageBench CRUX (information coverage):** done for CRUX-MultiNews and CRUX-DUC04; see section 2d.
+- **CoverageBench CRUX (information coverage):** done for CRUX-MultiNews and CRUX-DUC04, including RAG report evaluation with closed-book and BM25 baselines; see section 2d.
+- **CoverageBench CAsT 2020:** retrieval and RAG report evaluation done; see section 2e.
 - **BrowseComp-Plus run:** done with DeepSeek-R1-0528-Qwen3-8B on a local GPU; see section 2b.
 - **RAG answer evaluation:** done for all 7 BRIGHT domains, with closed-book and BM25 baselines (2026-11-24). TREC DL has no reference answers, so it has no RAG evaluation.
+- **Reproduction of the original paper (local models, 3 seeds):**
+  - DL and BRIGHT results are merged with Qwen3.6 in section 1.
+  - Ablations, query weight λ, pairwise model tests and compute are in section 1b.
+  - All of these are taken from the paper draft.
 - **Retrieval-dynamics analysis of the local-model runs (no API):** section 2c, taken from the paper draft.
 
 All numbers are from one run with seed 0. The API seed is best-effort, so reruns are not bit-identical.
 
 ## 1. Retrieval results
 
-### TREC DL (MAP / nDCG@10 / R@1k, final round)
-| | Qwen3.6 (ours) | Paper R1-14B | Qwen3-8B (scur0900, 3 seeds) | Qwen3.8-27B (scur0900, 3 seeds) |
-|---|---|---|---|---|
-| DL19 | **46.0 / 67.4 / 89.0** | 45.9 / 68.8 / 89.3 | 44.3 / 64.7 / 87.8 | 45.7 / 66.6 / 88.3 |
-| DL20 | **46.1 / 67.7 / 88.7** | 43.9 / 64.7 / 87.8 | 41.8 / 63.2 / 88.4 | 46.3 / 66.9 / 87.9 |
+### TREC DL: reproduction and Qwen3.6 (final round)
+Passage retrieval, BM25 + ThinkQE, 3 expansion rounds.
+- **Paper:** Table 3 of the original work.
+- **Ours (reproduction):** mean ± std over 3 seeds with batched generation, from the paper draft's table `tab:dl`. In the draft source that table is currently commented out.
+- **Δ:** ours − paper on nDCG@10, DL19 / DL20.
+- **DL20:** evaluated on all 54 judged queries.
+- **Last two rows:** the extension models. Qwen3.8-27B is 3 local seeds (mean only, scur0900). Qwen3.6 is via the API with 1 seed.
+
+| Model | | DL19 MAP | DL19 nDCG@10 | DL19 R@1k | DL20 MAP | DL20 nDCG@10 | DL20 R@1k | Δ nDCG@10 |
+|---|---|---|---|---|---|---|---|---|
+| BM25 | Paper | 30.1 | 50.6 | 75.0 | 28.6 | 48.0 | 78.6 | |
+| BM25 | Ours | 30.1 | 50.6 | 75.0 | 28.6 | 48.0 | 78.6 | 0.0 / 0.0 |
+| BM25 + RM3 § | Ours | 34.2 | 52.2 | 81.4 | 30.1 | 49.0 | 82.4 | |
+| R1-Distill-Qwen-14B | Paper | 45.9 | 68.8 | 89.3 | 43.9 | 64.7 | 87.8 | |
+| R1-Distill-Qwen-14B | Ours | 45.3 ± 0.5 | 66.9 ± 0.7 | 88.4 ± 1.2 | 43.7 ± 0.9 | 64.4 ± 0.8 | 88.0 ± 0.4 | −1.9 / −0.3 |
+| Qwen3-8B | Paper | 44.5 | 65.0 | 87.9 | 41.9 | 62.8 | 88.0 | |
+| Qwen3-8B | Ours | 44.3 ± 0.3 | 64.7 ± 0.5 | 87.8 ± 0.6 | 41.9 ± 0.6 | 63.2 ± 0.9 | 88.4 ± 0.2 | −0.3 / +0.4 |
+| Qwen3-14B | Paper | 45.2 | 64.9 | 88.4 | 42.4 | 63.5 | 88.4 | |
+| Qwen3-14B | Ours | 46.1 ± 0.8 | 67.2 ± 0.5 | 88.5 ± 0.6 | 42.8 ± 0.2 | 63.3 ± 0.7 | 88.2 ± 0.2 | +2.3 / −0.2 |
+| OpenThinker2-7B | Paper | 44.8 | 65.3 | 87.3 | 43.2 | 63.5 | 87.9 | |
+| OpenThinker2-7B | Ours | 43.5 ± 0.2 | 64.6 ± 0.4 | 85.8 ± 0.3 | 42.0 ± 0.9 | 62.0 ± 1.3 | 87.6 ± 0.2 | −0.7 / −1.5 |
+| Phi-4-reasoning † | Paper | 44.0 | 65.0 | 87.1 | 43.0 | 63.9 | 87.2 | |
+| Phi-4-reasoning † | Ours | 44.5 ± 0.2 | 65.8 ± 0.2 | 88.2 ± 0.1 | 42.9 ± 0.1 | 63.9 ± 0.1 | 87.2 ± 0.3 | +0.8 / 0.0 |
+| Qwen3.8-27B (not in paper) | Ours, 3 seeds | 45.7 | 66.6 | 88.3 | 46.3 | 66.9 | 87.9 | |
+| **Qwen3.6 (API, not in paper)** | Ours, 1 seed | **46.0** | **67.4** | **89.0** | **46.1** | **67.7** | **88.7** | |
+
+Footnotes:
+- † **Phi-4-reasoning:** the answer is taken after `</think>` instead of `</think>\n`. In our software environment Phi-4-reasoning emits no newline after the tag (our `--think_split` option).
+- § **RM3:** not in the original paper. Classical pseudo-relevance feedback with Anserini's default RM3 settings (10 feedback documents, 10 terms, original-query weight 0.5), deterministic.
 
 Per round, Qwen3.6:
 
@@ -38,17 +67,34 @@ Recall at the top of the ranking, per round (relevance ≥ 2, from `*.metrics.js
 
 DL queries have many relevant passages (often dozens), so R@5 and R@10 are low by construction. They measure the share of all relevant passages in the top 5 or top 10.
 
-### BRIGHT (nDCG@10, final round)
-| Domain | Qwen3.6 (ours) | R1-14B (scur0900, 3 seeds) | Qwen3-8B (scur0900, 3 seeds) | Paper R1-14B |
-|---|---|---|---|---|
-| biology | **56.7** | 46.4 | 48.7 | 47.3 |
-| earth_science | **58.1** | 51.7 | 54.2 | 52.5 |
-| economics | 29.2 | 28.5 | 27.0 | 29.2 |
-| psychology | 38.4 | 38.6 | 36.3 | 40.0 |
-| robotics | **23.6** | 20.8 | 20.3 | 19.3 |
-| stackoverflow | **30.4** | 28.5 | 28.8 | 28.0 |
-| sustainable_living | 28.4 | 28.1 | 28.9 | 27.9 |
-| **average** | **37.8** | 34.7 | 34.9 | 34.9 |
+### BRIGHT (StackExchange): reproduction and Qwen3.6 (nDCG@10, final round)
+- **Paper:** Table 4 of the original work.
+- **Ours (reproduction):** mean ± std over 3 seeds, from the paper draft's table `tab:bright`.
+- **Avg.:** mean of the seven domains. For ours it is the mean over seeds of the per-seed average.
+- **Last row:** Qwen3.6, via the API with 1 seed.
+
+| Model | | Bio. | Earth. | Econ. | Psy. | Rob. | Stack. | Sus. | **Avg.** |
+|---|---|---|---|---|---|---|---|---|---|
+| BM25 | Paper | 18.2 | 27.9 | 16.4 | 13.4 | 10.9 | 16.3 | 16.1 | 17.0 |
+| BM25 | Ours | 18.2 | 27.9 | 16.4 | 13.4 | 10.9 | 16.3 | 16.1 | 17.0 |
+| BM25 + RM3 § | Ours | 16.0 | 27.6 | 14.6 | 12.5 | 7.8 | 14.1 | 12.8 | 15.0 |
+| R1-Distill-Qwen-14B | Paper | 47.3 | 52.5 | 29.2 | 40.0 | 19.3 | 28.0 | 27.9 | 34.9 |
+| R1-Distill-Qwen-14B | Ours | 46.4 ± 0.8 | 51.7 ± 1.1 | 28.4 ± 0.5 | 38.7 ± 1.2 | 20.8 ± 1.1 | 28.5 ± 1.1 | 28.1 ± 0.0 | 34.7 ± 0.0 |
+| Qwen3-8B | Paper | 49.8 | 55.3 | 27.6 | 36.7 | 19.9 | 29.0 | 28.3 | 35.2 |
+| Qwen3-8B | Ours | 48.7 ± 0.8 | 54.2 ± 0.3 | 27.0 ± 0.9 | 36.3 ± 0.5 | 20.3 ± 0.6 | 28.8 ± 0.3 | 28.9 ± 0.2 | 34.9 ± 0.2 |
+| Qwen3-14B | Paper | 51.5 | 53.2 | 27.8 | 37.2 | 22.0 | 16.1 ‡ | 27.5 | 33.6 |
+| Qwen3-14B | Ours | 51.8 ± 0.4 | 54.0 ± 0.6 | 27.2 ± 0.7 | 37.4 ± 0.1 | 20.3 ± 0.8 | 28.6 ± 0.3 | 27.4 ± 0.3 | 35.2 ± 0.2 |
+| OpenThinker2-7B | Paper | 50.5 | 54.1 | 25.8 | 36.7 | 18.1 | 28.2 | 28.9 | 34.6 |
+| OpenThinker2-7B | Ours | 48.6 ± 0.5 | 52.7 ± 0.1 | 24.3 ± 0.9 | 36.3 ± 0.7 | 19.4 ± 1.0 | 29.1 ± 0.5 | 26.9 ± 1.1 | 33.9 ± 0.2 |
+| Phi-4-reasoning † | Paper | 51.8 | 53.5 | 29.7 | 38.5 | 21.8 | 29.3 | 27.7 | 36.0 |
+| Phi-4-reasoning † | Ours | 51.4 ± 0.8 | 53.6 ± 0.4 | 28.2 ± 0.6 | 38.7 ± 0.2 | 21.2 ± 0.7 | 28.3 ± 0.6 | 27.5 ± 0.3 | 35.6 ± 0.0 |
+| **Qwen3.6 (API, not in paper)** | Ours, 1 seed | **56.7** | **58.1** | 29.2 | 38.4 | **23.6** | **30.4** | 28.4 | **37.8** |
+
+Footnotes:
+- ‡ **Paper's Qwen3-14B stackoverflow cell:** 16.1 is within 0.2 of BM25 (16.3) and 12.5 points below our 3-seed result, consistent with a run in which the expansions had no effect. With 28.6 in this cell, the paper's average for Qwen3-14B would be 35.4.
+- † **Phi-4-reasoning:** answer extraction as in the DL table.
+- § **RM3:** as in the DL table. RM3 lowers nDCG@10 on all seven domains.
+- **Qwen3.6 round 0 does not exactly match the BM25 row.** Round 0 (plain BM25) of the Qwen3.6 runs gives 18.4 / 28.4 / 16.4 / 13.4 / 10.9 / 16.6 / 16.1, average 17.2; see the per-round table below. That is not exactly the BM25 row above: biology, earth science and stackoverflow are 0.2–0.5 higher. The cause has not been checked; one candidate is the raised Lucene clause limit (section 3) affecting a few very long queries. Compare Qwen3.6's gain over its own round 0 rather than over the BM25 row.
 
 Per round, Qwen3.6, as nDCG@10 / R@100:
 
@@ -72,10 +118,91 @@ R@5 is the share of a query's gold documents that are in the top 5 passed to the
 
 Observations:
 - **Gains by round:** almost all of the gain comes in round 1. Rounds 2 and 3 move nDCG@10 by about ±1.
-- **Comparison with the local models:** Qwen3.6 averages 37.8 on BRIGHT, against 34.7–34.9 for the local models and the paper.
+- **Comparison with the local models:** Qwen3.6 averages 37.8 on BRIGHT (1 seed). The five reproduced local models average 33.9–35.6 (3 seeds), and the paper reports 33.6–36.0.
 - **Biology and earth science:** the lead there is 4–10 points. Qwen3.6 is a recent model and may have seen BRIGHT or StackExchange data in training, so treat these two gaps with caution.
 - **Truncated generations:** 4 of 4,494 BRIGHT generations hit the token limit and have no `</think>` (2 in earth_science, 1 in biology, 1 in psychology).
 - **Mean completion length:** 2.8k–3.7k tokens per generation on BRIGHT and about 1.7k on DL.
+
+## 1b. Reproduction study: ablations, query weight, model comparison and compute (local models, 3 seeds)
+
+These tables come from the paper draft. They cover local vLLM runs of the original models. No API was used, and Qwen3.6 has no ablation runs.
+
+### Ablations (R1-Distill-Qwen-14B, BRIGHT average nDCG@10)
+- **Values:** every row is mean ± std over 3 seeds. "Calls" is the number of LLM generations per query.
+- **p:** paired randomisation test (20k permutations) on all 749 BRIGHT queries, against each block's reference row.
+  - Per-query scores are averaged over seeds.
+  - Holm correction over the 7 pre-specified comparisons. Uncorrected: filter off p = 0.67, both off p = 0.88.
+
+| Setting | Calls | Paper | Ours | p |
+|---|---|---|---|---|
+| ***Thinking (1 round, 2 samples)*** | | | | |
+| With thinking (reference) | 2 | 32.5 | 31.9 ± 0.3 | |
+| No thinking (NoThinking) | 2 | 29.8 | 29.4 ± 0.1 | <0.001 |
+| ***Parallel scaling (1 round, k samples)*** | | | | |
+| k = 1 | 1 | 30.5 | 30.1 ± 0.3 | <0.001 ᵃ |
+| k = 2 | 2 | 32.5 | 31.9 ± 0.3 | |
+| k = 3 | 3 | 32.3 | 32.6 ± 0.4 | |
+| k = 4 | 4 | 32.7 | 32.8 ± 0.3 | <0.001 ᵇ |
+| k = 5 | 5 | 32.6 | 32.6 ± 0.5 | |
+| k = 6 | 6 | 33.1 | 32.9 ± 0.2 | <0.001 ᵇ |
+| ***Corpus-interaction scaling (2 samples per round)*** | | | | |
+| 1 round | 2 | 32.5 | 31.9 ± 0.3 | |
+| 2 rounds | 4 | 34.4 | 34.4 ± 0.1 | |
+| 3 rounds (full) | 6 | 34.9 | 34.7 ± 0.0 | |
+| ***Loop components (3 rounds, 2 samples)*** | | | | |
+| Full ThinkQE (reference) | 6 | 34.9 | 34.7 ± 0.0 | |
+| − accumulation | 6 | 33.4 | 33.2 ± 0.2 | <0.001 |
+| − redundancy filter | 6 | 34.2 | 34.5 ± 0.2 | 1.00 |
+| − both (not in paper) | 6 | – | 34.6 ± 0.2 | 1.00 |
+
+Footnotes: ᵃ vs. k = 2. ᵇ vs. corpus-interaction scaling with the same number of calls.
+
+What the table shows:
+- **Thinking and accumulation matter:** both effects are significant and reproduce the paper's direction.
+- **Rounds beat samples at equal calls:** with the same number of calls, more rounds help more than more parallel samples (4 calls: 34.4 vs 32.8; 6 calls: 34.7 vs 32.9).
+- **The redundancy filter has no measurable effect** in our runs.
+
+### Query-repetition weight λ (R1-Distill-Qwen-14B, BRIGHT average nDCG@10)
+- **λ:** the original query is repeated n = |expansions| / (|q| · λ) times, so a larger λ gives the expansions more weight.
+- **Paper:** Table 13 of the original work (λ = 3: Table 4).
+- **Ours:** mean ± std over 3 seeds.
+
+| λ | Paper | Ours | Δ |
+|---|---|---|---|
+| 1 | 30.1 | 29.8 ± 0.5 | −0.3 |
+| 2 | 33.3 | 33.3 ± 0.2 | 0.0 |
+| 3 (default) | 34.9 | 34.7 ± 0.0 | −0.2 |
+| 4 | 35.1 | 34.9 ± 0.6 | −0.2 |
+| 5 | 35.1 | 35.7 ± 0.4 | +0.6 |
+| 6 | 35.2 | 35.7 ± 0.1 | +0.5 |
+
+### Pairwise comparison of the reasoning models (BRIGHT, all 749 queries pooled, nDCG@10, 3 seeds each)
+- **Cells:** row model − column model, with the Holm-corrected p in parentheses (paired randomisation test, 10 comparisons).
+- **Pooled nDCG@10:** given with each model name.
+- **Result:** no difference is significant at α = 0.05.
+- **Pooled vs. averaged:** pooling over all 749 queries weights domains by their size, so these values differ slightly from the 7-domain averages in the BRIGHT table.
+
+| | R1 (34.8) | Q3-8B (35.1) | Q3-14B (35.4) | OT2 (34.1) |
+|---|---|---|---|---|
+| Q3-8B (35.1) | +0.3 (1.00) | | | |
+| Q3-14B (35.4) | +0.6 (1.00) | +0.3 (1.00) | | |
+| OT2 (34.1) | −0.7 (0.98) | −1.0 (0.19) | −1.3 (0.07) | |
+| Phi-4 (35.7) | +0.9 (0.69) | +0.6 (1.00) | +0.3 (1.00) | +1.6 (0.07) |
+
+Abbreviations: R1 = R1-Distill-Qwen-14B, Q3 = Qwen3, OT2 = OpenThinker2-7B, Phi-4 = Phi-4-reasoning. Qwen3.6 is not in this test, because its per-query scores come from one seed only.
+
+### Compute (R1-Distill-Qwen-14B on one H100, BM25 + ThinkQE, 3 rounds)
+- **Unbatched values:** for DL19 and per seed, these are estimated from the paper's latency (Table 14). Values marked * are from the paper's Table 14.
+- **Batched values:** measured.
+- **One seed:** covers all nine datasets (846 queries).
+- **Last row:** an effectiveness check, comparing one unbatched run (original code path) with 3 batched seeds.
+
+| | Unbatched | Batched | Speed-up |
+|---|---|---|---|
+| Generation / query | 45.4 s * | 2.3 s | ≈ 20× |
+| DL19 job (wall clock) | ≈ 35 min | 8.5 min | ≈ 4× |
+| One seed, 9 datasets | ≈ 12 GPU-h | 2.3 GPU-h | ≈ 5× |
+| DL19 nDCG@10 | 66.1 | 66.9 ± 0.7 | – |
 
 ## 2. RAG answer evaluation (BRIGHT, top 5 documents of ThinkQE's final round)
 
@@ -170,6 +297,29 @@ What the baselines show:
 - **Short answers are best without documents.** The "answer based on the given document" prompt makes the model refuse when the top 5 lack the answer: 41% of the time with BM25, 21% with ThinkQE, and almost never in closed book, where it answers from its own knowledge. For this style, the gap between the RAG conditions reflects how often retrieval surfaces the answer. ThinkQE halves the refusals relative to BM25.
 - **Closed-book side effect:** in 15 short answers and 2 long ones the model kept reasoning until it hit the 32k-token limit and gave no answer. Those answers score 0, which explains closed-book psychology's low BERTScore (raw 73.9).
 - **Noise:** each condition has one answer sample per query at temperature 0.6. The CIs cover query variance, not answer-sampling variance, so treat differences of 1–2 judge points as tentative.
+
+### Answer and reference lengths
+Words, as median / mean / 90th percentile / max, over all 749 queries:
+
+| | Short prompt | Long prompt |
+|---|---|---|
+| **Gold answer** (same for both) | 164 / 239 / 487 / 7,926 | same |
+| Answer: closed book | 47 / 64 / 136 / 814 | 710 / 717 / 993 / 1,389 |
+| Answer: BM25 top 5 | 16 / 29 / 71 / 230 | 685 / 688 / 951 / 1,374 |
+| Answer: ThinkQE top 5 | 29 / 40 / 88 / 270 | 678 / 680 / 946 / 1,380 |
+| Reasoning before the answer | ~1,200–1,300 median | ~1,200–1,350 median |
+
+- **Gold answers:** only 10% have 50 words or fewer. The median ranges from 82 words (robotics) to 244 (biology).
+- **Answer length:** short answers are 4–10× shorter than the gold; BM25's are the shortest because many are one-line refusals. Long answers are about 4× longer than the gold.
+
+### Which prompt to report
+- **Long prompt: the main RAG result.** It matches the reference format and BRIGHT's own QA protocol.
+- **Short prompt: a secondary "grounded answering" diagnostic, not a quality metric.**
+  - A ~30-word answer cannot cover a 164-word reference, so the coverage judge penalises length rather than correctness, EM is always 0, and F1 is dominated by the length mismatch.
+  - It is still the most retrieval-sensitive setup (ThinkQE − BM25 = +10.2 judge, against +2.2 for long answers), because the model must answer from the documents and refuses when they lack the answer.
+  - Report its refusal rate (BM25 41% → ThinkQE 21%) next to R@5 (14.3 → 32.8); both measure whether the answer reaches the top 5.
+- **Bias in the long setup:** long answers are about 4× the reference length, and the coverage rubric never penalises extra text. This probably explains part of why closed book is so close to ThinkQE on long answers (64.3 vs 65.7).
+- **Contrast with BrowseComp-Plus,** whose gold answers are short entities (median 2 words): there a single answer format with an "Exact Answer" line fits, and EM/F1 are meaningful.
 
 ## 2b. BrowseComp-Plus retrieval (DeepSeek-R1-0528-Qwen3-8B, local vLLM)
 
@@ -340,6 +490,90 @@ What the tables show:
 
 Reproduce: `python snellius/coverage_eval.py rounds $WORK/outputs/crux_*_Qwen3.6__batched_s0` (setup: `snellius/README_SNELLIUS.md`, "CoverageBench CRUX").
 
+### CRUX RAG report evaluation (all 150 topics)
+Qwen3.6 writes a ~300-word report from the request and 20 passages. gpt-oss-120b then rates, per sub-question, whether the report answers it (CRUX's 0–5 answerability prompt).
+- **Coverage:** the share of answerable sub-questions rated ≥ 3, following CRUX (arXiv 2506.20051).
+- **Against CRUX's reference report:** ROUGE-1, BERTScore and BRIGHT's "% of reference content" judge (Ref. judge).
+
+Setup: section 3.
+
+| Condition | MultiNews: Coverage | MultiNews: ROUGE-1 | MultiNews: BERTScore raw | MultiNews: Ref. judge | DUC04: Coverage | DUC04: ROUGE-1 | DUC04: BERTScore raw | DUC04: Ref. judge |
+|---|---|---|---|---|---|---|---|---|
+| Closed book | 27.1 | 29.0 | 82.8 | 27.9 | 28.3 | 32.2 | 83.0 | 41.4 |
+| BM25 top 20 (round 0) | 56.4 | 36.4 | 84.6 | 63.2 | 50.9 | **38.6** | 84.3 | 63.8 |
+| ThinkQE top 20 (round 3) | **61.1** | **36.9** | 84.6 | **67.8** | **54.0** | 38.4 | 84.3 | **64.8** |
+| Reference report (ceiling) | 95.6 | 100 | 100 | 100 | 94.6 | 100 | 100 | 99.6 |
+
+Reports average 270–295 words. The reference reports average 226 words (MultiNews) and 418 (DUC04). There were no empty or cut-off reports, and all 7,000 sub-question ratings parsed.
+
+Paired differences over the same topics (bootstrap 95% CI, Wilcoxon p, topics better/worse):
+
+| Comparison | MultiNews: Coverage | MultiNews: Ref. judge | DUC04: Coverage | DUC04: Ref. judge |
+|---|---|---|---|---|
+| ThinkQE − BM25 | **+4.7** [+1.5, +7.8], p=0.009, 36/17 | **+4.7** [+1.0, +8.5], p=0.006 | +3.1 [−2.1, +7.9], p=0.15, 24/17 | +1.0 [−5.0, +6.4], p=0.41 |
+| ThinkQE − closed book | +34.0, p<1e-14, 82/5 | +40.0, p<1e-14 | +25.7, p<1e-7, 47/1 | +23.4, p<1e-6 |
+| BM25 − closed book | +29.3, p<1e-13, 78/5 | +35.4, p<1e-13 | +22.6, p<1e-6, 42/3 | +22.4, p<1e-6 |
+
+What it shows:
+- **Retrieval roughly doubles coverage here, unlike on BRIGHT.** The sub-questions ask for specific news details that Qwen3.6 cannot produce from memory, so closed book reaches only 27–28%.
+- **ThinkQE beats BM25 significantly on MultiNews.** DUC04 shows the same direction, but its 50 topics are too few for significance.
+- **ROUGE and BERTScore hardly separate ThinkQE from BM25.** They reward shared wording, not covered content.
+- **The report-level gain is smaller than the retrieval-level gain.** On MultiNews ThinkQE adds about 11 StRec@20 points but 4.7 report-coverage points. The report covers about 82% of the retrievable sub-questions with ThinkQE's passages, against 89% with BM25's.
+- **Judge check:** on the reference reports, our gpt-oss-120b judge gives 95.6 / 94.6 coverage against the CRUX authors' Llama-3.3-70B 94.5 / 93.1. The two judges agree on 93% / 92% of the individual sub-question decisions at τ = 3.
+
+Jobs: 29875445 (MultiNews), 29875447 (DUC04); pilot 29872470 (5 topics per set, `crux_rag_*_lim5/`).
+
+## 2e. CoverageBench CAsT 2020: retrieval coverage and RAG reports (Qwen3.6)
+
+CAsT 2020 has 25 information needs, given as topic descriptions. Each has about 6 nuggets: the retained conversation turns, each a manually rewritten question with a canonical answer passage. The collection is MS MARCO passages + TREC CAR paragraphs (38.4M), searched with Pyserini's prebuilt `cast2019` BM25 index.
+
+| Run | nDCG@10 | nDCG@20 | α-nDCG@20 | StRec@20 | R@100 |
+|---|---|---|---|---|---|
+| ThinkQE round 0 (BM25, Pyserini cast2019 index) | 46.1 | 42.6 | 34.8 | 60.3 | 15.5 |
+| **ThinkQE round 1** | 66.5 | **64.4** | **47.1** | 67.1 | **21.4** |
+| ThinkQE round 2 | 66.9 | 63.2 | 46.1 | **67.9** | 21.2 |
+| ThinkQE round 3 (final) | **67.2** | 63.2 | 45.6 | 67.1 | 21.3 |
+| Paper: BM25 (its own index) | 52.1 | 47.5 | 35.7 | 57.7 | 19.0 |
+| Paper: BM25 → Rank1 rerank | 62.2 | 58.1 | 41.9 | 63.3 | 10.6 |
+| Paper: Qwen3-8B dense | 74.5 | 70.0 | 43.7 | 59.7 | 28.7 |
+| Paper: Qwen3-8B dense → Rank1 rerank | 72.6 | 70.0 | 42.7 | 61.9 | 16.2 |
+| Paper: Qwen3-8B dense → Qwen3 rerank | 73.3 | 70.4 | 43.6 | 60.3 | 16.2 |
+
+- **Over our BM25:** ThinkQE adds +20.6 nDCG@20, +10.8 α-nDCG@20 and +6.8 StRec@20, almost all in round 1. Rounds 2–3 slip slightly on α-nDCG@20.
+- **Against the paper's runs, on coverage:** ThinkQE's final round is above all of them on α-nDCG@20 (45.6 vs at most 43.7) and StRec@20 (67.1 vs at most 63.3).
+- **Against dense retrieval, on relevance:** dense retrieval stays ahead on nDCG@20 and R@100.
+- **Caveat on the BM25 baseline:** our BM25 does not reproduce the paper's CAsT BM25 (nDCG@20 42.6 vs 47.5).
+  - All of the paper's documents are in our index, but its scores are on a different scale (about 1.8×), and neither other k1/b values nor a repeated query reproduces its ranking.
+  - The paper probably built its own index: its collection count is 38,429,852 vs 38,429,835 in Pyserini's.
+  - ThinkQE vs our round 0 is a clean comparison on the same index. The paper's rows are reference only.
+- **Evaluator check:** our evaluator reproduces the paper's CAsT numbers exactly for its BM25 and Qwen3-8B runs, and within 0.03 for the reranker runs (probably tie order in the released JSON).
+- **Run statistics:** 150 generations, none cut off; the filter skipped 174 documents; 0.12M prompt + 0.40M completion tokens; 121 proxy retries. Job 29947754; `check_trajectory.py` passed.
+
+**RAG reports (CAsT has no reference report, so coverage only).** The upper bound writes the report from the turns' canonical answer passages, as in CRUX's "oracle passages".
+
+| Condition | Coverage | Mean rating (0–5) | Words |
+|---|---|---|---|
+| Closed book | 43.7 | 2.5 | 268 |
+| BM25 top 20 | 43.9 | 2.2 | 280 |
+| ThinkQE top 20 | 41.6 | 2.3 | 281 |
+| Canonical passages (upper bound) | **61.1** | 3.0 | 277 |
+
+Paired differences in coverage over the 25 topics:
+
+| Comparison | Coverage difference | 95% CI | p | Topics better/worse |
+|---|---|---|---|---|
+| ThinkQE − BM25 | −2.2 | [−9.2, +4.8] | 0.29 | 7/9 |
+| ThinkQE − closed book | −2.1 | [−9.8, +4.6] | 0.47 | 8/6 |
+| Canonical passages − ThinkQE | **+19.5** | [+9.9, +29.6] | 0.003 | 16/2 |
+
+What it shows:
+- **On CAsT, better retrieval does not improve the reports.** Closed book, BM25 and ThinkQE are statistically tied.
+- **Why:** the sub-questions are general knowledge (e.g. how to repair a garage door opener). Qwen3.6 answers 44% of them without documents, and the 20 retrieved passages add nothing on top.
+- **The canonical passages do help:** one targeted passage per sub-question raises coverage by about 20 points, so the bottleneck is how precise the context is, not how much context there is.
+- **Small topic set:** with 25 topics the CIs span about ±7 points.
+
+RAG jobs: 29947778, plus 30023152, which reran the BM25 condition after a 45-minute proxy outage had stopped it. Setup: section 3; data: `snellius/prepare_cast.sh`.
+
 ## 3. Evaluation setup
 
 ### ThinkQE retrieval
@@ -389,6 +623,38 @@ Reproduce: `python snellius/coverage_eval.py rounds $WORK/outputs/crux_*_Qwen3.6
   - BERTScore F1 uses `bert-score` 0.3.13 with roberta-large, layer 17. Both raw and baseline-rescaled scores are reported.
   - All metrics are macro-averaged over domains.
 
+### CoverageBench RAG report evaluation (`snellius/crux_rag_eval.py`, `snellius/crux_rag_eval.job`)
+- **Protocol:** CRUX (Ju et al. 2025, arXiv 2506.20051; github.com/DylanJoo/crux). Data from `DylanJHJ/crux` (Apache-2.0), downloaded by `snellius/prepare_crux.sh`.
+- **Report:** Qwen3.6 with thinking on, temperature 0.6, top_p 0.95, seed 0.
+  - Prompt: CRUX's report-generation template, verbatim for closed book: "Instruction: {request}\nWrite a 300 words report as response.\n\nResponse: ".
+  - With documents, the instruction adds "using the provided documents as references (some of which might be irrelevant)", followed by the passages as "Document [i]: text" (each capped at 400 words).
+- **Conditions:**
+  - closed book (`--k 0`)
+  - BM25 top 20 (`--round 0`)
+  - ThinkQE top 20 (final round)
+  - `--oracle`: CRUX's reference report itself; on CAsT, a report written from the canonical answer passages
+- **Judge:** gpt-oss-120b, temperature 0.
+  - **Answerability:** CRUX's prompt, verbatim ("Determine whether the question can be answered based on the provided context? Rate … from 0 to 5 …"). One call per (report, sub-question); CRUX's parser takes the first integer.
+  - **Coverage:** answerable sub-questions rated ≥ 3, divided by answerable sub-questions. A sub-question is answerable when it is supported by at least one gold passage in the nugget qrels; this is CRUX's `llm_prejudge` definition, with τ = 3.
+  - **CRUX only:** BRIGHT's "% of the reference content" judge against the reference report, plus ROUGE-1/2/L (`rouge-score` 0.1.2, stemmed), token F1 and BERTScore.
+- **Differences from CRUX:**
+  - our judge is gpt-oss-120b, not Llama-3.x-70B, and runs greedy;
+  - normalised density is not computed.
+- **Runs:**
+
+  ```
+  sbatch snellius/crux_rag_eval.job $WORK/outputs/crux_multinews_Qwen3.6__batched_s0     # all four conditions
+  sbatch snellius/crux_rag_eval.job $WORK/outputs/crux_duc04_Qwen3.6__batched_s0
+  sbatch snellius/crux_rag_eval.job $WORK/outputs/cast2020_Qwen3.6__batched_s0
+  python snellius/crux_rag_eval.py summary <run dirs>
+  ```
+
+### CAsT 2020 retrieval
+- **Data:** `snellius/prepare_cast.sh` downloads the topics, nugget qrels, nuggets and the paper's runs (converted from JSON to TREC runs).
+- **Index:** Pyserini's prebuilt `cast2019` index, unpacked to `$WORK/indexes/cast2019` (25 GB; MD5-checked).
+- **Plain-text fix:** this index stores plain text, not JSON, so `thinkqe.py` (`passage_text`) and `check_trajectory.py` now use the stored text as is when it is not a JSON object. Indexes that store JSON are unaffected.
+- **Settings:** `--max_demo_len 512`; otherwise as above.
+
 ## 4. Where everything is (Snellius, readable by everyone)
 
 Root: `/scratch-shared/scur0920/thinkqe/outputs/`
@@ -408,7 +674,9 @@ Root: `/scratch-shared/scur0920/thinkqe/outputs/`
 | BrowseComp-Plus smoke test (20 queries) | `browsecomp_DeepSeek-R1-0528-Qwen3-8B__smoke20_batched_s0/` | 29331147, 29339037 |
 | CRUX-MultiNews | `crux_multinews_Qwen3.6__batched_s0/` | 29620656 |
 | CRUX-DUC04 | `crux_duc04_Qwen3.6__batched_s0/` | 29620657 |
-| RAG evaluation logs | `_logs/rag_eval_29425767.out` (ThinkQE, 4 domains), `_logs/rag_eval_29461415.out` (ThinkQE: earth_science, economics, psychology), `_logs/rag_eval_29617036.out` (BM25 baseline), `_logs/rag_eval_29617116.out` (closed-book baseline) | |
+| CAsT 2020 | `cast2020_Qwen3.6__batched_s0/` | 29947754 |
+| CoverageBench RAG evaluation logs | `_logs/crux_rag_29875445.out` (CRUX-MultiNews), `_logs/crux_rag_29875447.out` (CRUX-DUC04), `_logs/crux_rag_29947778.out` and `_logs/crux_rag_30023152.out` (CAsT) | |
+| BRIGHT RAG evaluation logs | `_logs/rag_eval_29425767.out` (ThinkQE, 4 domains), `_logs/rag_eval_29461415.out` (ThinkQE: earth_science, economics, psychology), `_logs/rag_eval_29617036.out` (BM25 baseline), `_logs/rag_eval_29617116.out` (closed-book baseline) | |
 
 `_logs/` also holds the logs of the first BRIGHT attempts, which failed on proxy errors (jobs 29421416–22 and 29424040), and of the DL19 smoke test (29396203).
 
@@ -424,7 +692,13 @@ Files in each run folder:
 - `run_config.json`: all arguments, git commit, package versions and the Slurm job id. `extra_args.txt` holds any extra arguments.
 - `check_trajectory_report.txt` and `metrics_per_round.txt`: consistency check and per-round metrics.
 - `slurm_<jobid>.out`: full job log, including reasoning traces and the per-round API usage line.
-- `coverage_per_round.txt` (CRUX only): coverage metrics per round, with the paper's runs as reference rows.
+- `coverage_per_round.txt` (CRUX and CAsT): coverage metrics per round, with the paper's runs as reference rows.
+- `crux_rag_<closedbook | r0_k20 | final_k20 | oracle>/` (CRUX and CAsT): the RAG report evaluation.
+  - `prompts_report.jsonl`
+  - `answers_report.jsonl` (report and reasoning)
+  - `judge_report.jsonl` (per sub-question rating and judge text)
+  - `per_query.tsv`
+  - `metrics.json`
 - `*.metrics_gold.json` (BrowseComp-Plus only): per-round metrics against the gold qrels. `*.metrics.json` there uses the evidence qrels.
 - `rag_eval_final_k5/` (BRIGHT only):
   - `prompts_{short,long}.jsonl`
@@ -451,7 +725,7 @@ cat $WORK/outputs/<run>/metrics_per_round.txt
 ### Retention
 `/scratch-shared` deletes files that have not been used for about 14 days.
 
-- Everything under `/scratch-shared/scur0920/` was touched on 2026-11-23, so it is safe until about **2026-12-07**.
+- Everything under `/scratch-shared/scur0920/` was touched on 2026-12-02, so it is safe until about **2026-12-16**.
 - To refresh, run `find /scratch-shared/scur0920 -exec touch -h {} +`. Only the owner can do this.
 - Copy anything you want to keep long-term elsewhere.
 - Many of scur0900's runs are already purged: the R1-14B DL runs and the ablations. The R1-14B BRIGHT, Qwen3-8B and Qwen3.8-27B DL results in the tables above still exist as of 2026-11-23.

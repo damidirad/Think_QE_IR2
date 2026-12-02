@@ -63,7 +63,13 @@ _tidx = args.get("text_index") or args["index"]  # --text_index: texts come from
 searcher = LuceneSearcher(_tidx) if os.path.exists(_tidx) else LuceneSearcher.from_prebuilt_index(_tidx)
 import hashlib
 def text_of(docid):
-    raw = json.loads(searcher.doc(docid).raw())
+    stored = searcher.doc(docid).raw()
+    try:
+        raw = json.loads(stored)
+    except ValueError:   # plain-text stored documents (e.g. Pyserini's prebuilt cast2019), as in thinkqe.py passage_text
+        return stored
+    if not isinstance(raw, dict):
+        return stored
     return "\t".join(raw[k] for k in args["answer_key"].split("|") if raw[k])
 _key_cache = {}
 def key_of(docid):
