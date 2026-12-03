@@ -17,6 +17,8 @@ All numbers are from one run with seed 0. The API seed is best-effort, so reruns
 
 ## 1. Retrieval results
 
+Log files for every TREC DL and BRIGHT run are listed with full paths in section 4, under "Log files: TREC DL and BRIGHT ThinkQE runs".
+
 ### TREC DL: reproduction and Qwen3.6 (final round)
 Passage retrieval, BM25 + ThinkQE, 3 expansion rounds.
 - **Paper:** Table 3 of the original work.
@@ -679,6 +681,32 @@ Root: `/scratch-shared/scur0920/thinkqe/outputs/`
 | BRIGHT RAG evaluation logs | `_logs/rag_eval_29425767.out` (ThinkQE, 4 domains), `_logs/rag_eval_29461415.out` (ThinkQE: earth_science, economics, psychology), `_logs/rag_eval_29617036.out` (BM25 baseline), `_logs/rag_eval_29617116.out` (closed-book baseline) | |
 
 `_logs/` also holds the logs of the first BRIGHT attempts, which failed on proxy errors (jobs 29421416–22 and 29424040), and of the DL19 smoke test (29396203).
+
+### Log files: TREC DL and BRIGHT ThinkQE runs (Qwen3.6)
+Full Slurm job logs, readable by every Snellius user. Each holds the arguments, per-round metrics, reasoning traces and the per-round API usage line.
+
+Each run folder's `slurm_<job>.out` is a byte-identical copy of the original log in the repo root on scur0920's home, `/gpfs/home1/scur0920/Think_QE_IR2/thinkqe_tqe_<dataset>_Qwen3.6_b_s0_<job>.out`. That copy is only readable by scur0920.
+
+| Run | Final log | Earlier attempts (failed or crashed) |
+|---|---|---|
+| DL19 | `/scratch-shared/scur0920/thinkqe/outputs/dl19_Qwen3.6__batched_s0/slurm_29399650.out` | smoke test: `/scratch-shared/scur0920/thinkqe/outputs/_logs/thinkqe_tqe_dl19_Qwen3.6_smoke5r1_s0_29396203.out` |
+| DL20 | `/scratch-shared/scur0920/thinkqe/outputs/dl20_Qwen3.6__batched_s0/slurm_29399651.out` | |
+| biology | `/scratch-shared/scur0920/thinkqe/outputs/biology_Qwen3.6__batched_s0/slurm_29425749.out` | `/scratch-shared/scur0920/thinkqe/outputs/_logs/thinkqe_tqe_biology_Qwen3.6_b_s0_29421416.out`, `/scratch-shared/scur0920/thinkqe/outputs/_logs/thinkqe_tqe_biology_Qwen3.6_b_s0_29424040.out` |
+| earth_science | `/scratch-shared/scur0920/thinkqe/outputs/earth_science_Qwen3.6__batched_s0/slurm_29461412.out` | `/scratch-shared/scur0920/thinkqe/outputs/earth_science_Qwen3.6__batched_s0/slurm_29425750.out` (crashed in round 3), `/scratch-shared/scur0920/thinkqe/outputs/_logs/thinkqe_tqe_earth_science_Qwen3.6_b_s0_29421417.out` |
+| economics | `/scratch-shared/scur0920/thinkqe/outputs/economics_Qwen3.6__batched_s0/slurm_29461413.out` | `/scratch-shared/scur0920/thinkqe/outputs/economics_Qwen3.6__batched_s0/slurm_29425751.out` (crashed in round 3), `/scratch-shared/scur0920/thinkqe/outputs/_logs/thinkqe_tqe_economics_Qwen3.6_b_s0_29421418.out` |
+| psychology | `/scratch-shared/scur0920/thinkqe/outputs/psychology_Qwen3.6__batched_s0/slurm_29461414.out` | `/scratch-shared/scur0920/thinkqe/outputs/psychology_Qwen3.6__batched_s0/slurm_29425752.out` (crashed in round 3), `/scratch-shared/scur0920/thinkqe/outputs/_logs/thinkqe_tqe_psychology_Qwen3.6_b_s0_29421419.out` |
+| robotics | `/scratch-shared/scur0920/thinkqe/outputs/robotics_Qwen3.6__batched_s0/slurm_29425753.out` | `/scratch-shared/scur0920/thinkqe/outputs/_logs/thinkqe_tqe_robotics_Qwen3.6_b_s0_29421420.out` |
+| stackoverflow | `/scratch-shared/scur0920/thinkqe/outputs/stackoverflow_Qwen3.6__batched_s0/slurm_29425754.out` | `/scratch-shared/scur0920/thinkqe/outputs/_logs/thinkqe_tqe_stackoverflow_Qwen3.6_b_s0_29421421.out` |
+| sustainable_living | `/scratch-shared/scur0920/thinkqe/outputs/sustainable_living_Qwen3.6__batched_s0/slurm_29425755.out` | `/scratch-shared/scur0920/thinkqe/outputs/_logs/thinkqe_tqe_sustainable_living_Qwen3.6_b_s0_29421422.out` |
+
+Each of these run folders also holds the consistency check and the per-round metrics: `check_trajectory_report.txt` and `metrics_per_round.txt`.
+
+BRIGHT RAG evaluation logs:
+- ThinkQE: `/scratch-shared/scur0920/thinkqe/outputs/_logs/rag_eval_29425767.out` (4 domains) and `/scratch-shared/scur0920/thinkqe/outputs/_logs/rag_eval_29461415.out` (earth_science, economics, psychology).
+- BM25 baseline: `/scratch-shared/scur0920/thinkqe/outputs/_logs/rag_eval_29617036.out`.
+- Closed-book baseline: `/scratch-shared/scur0920/thinkqe/outputs/_logs/rag_eval_29617116.out`.
+
+The 3-seed reproduction runs of the local models (sections 1 and 1b) are scur0900's, in `/scratch-shared/scur0900/thinkqe/outputs/<dataset>_<model>__[<ablation>_]batched_s<seed>/`. Their final-round metrics are in `bm25-aug3_result_retrieval.trec.metrics.json` there.
 
 The final jobs for earth_science, economics and psychology replayed every LLM response from the API cache, so their trajectories are identical to the generations of the crashed attempts.
 
