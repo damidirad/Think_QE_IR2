@@ -70,7 +70,7 @@ Differences: `--no_thinking true` sends `enable_thinking=False` instead of the `
 the reasoning separately and it is put back as `<reasoning>\n</think>\n\n<answer>`; one request per sample
 (seed `seed*1000+i`), so the API's seed is best-effort, not bit-reproducible.
 Every request spends proxy credits: smoke-test with `EXTRA='--num_interaction 1' ETAG=r1` and watch the
-"LiteLLM usage so far" lines in the log. Refuses BrowseComp-Plus (its data must stay off the web).
+"LiteLLM usage so far" lines in the log. BrowseComp-Plus only with `THINKQE_ALLOW_API_BROWSECOMP=1` (see below).
 
 ## RAG answer evaluation (extension, BRIGHT StackExchange domains)
 `snellius/rag_eval.py` asks an LLM to answer each BRIGHT query from the top-5 documents of a run's final round
@@ -94,6 +94,26 @@ Baselines (same answer model, prompts and judge; pass the same run dirs):
 Outputs per run: `rag_eval_final_k5/` with prompts, answers (incl. reasoning), judge texts, `per_query.tsv`,
 `metrics.json`. EM is ~0 by construction (gold answers are 80-250 words); F1, BERTScore and the judge carry
 the signal. API responses are cached in `$WORK/api_cache/`, so reruns only send missing requests.
+
+### BrowseComp-Plus RAG evaluation (Qwen3.6 answers, gpt-oss-120b judge, UvA proxy)
+Approved for the UvA proxy (supervisor's approval); every API job needs `THINKQE_ALLOW_API_BROWSECOMP=1`, otherwise
+`thinkqe.py` and `rag_eval.py` refuse BrowseComp-Plus. Run folders named `browsecomp_*` switch `rag_eval.py` to
+BrowseComp's protocol: answer prompt with Explanation / Exact Answer / Confidence, BrowseComp's grader (correct yes/no
+against the short gold answer), accuracy and calibration error as in BrowseComp-Plus, plus EM/F1/BERTScore of the
+"Exact Answer" line and citation precision/recall. Documents: top 5, first 512 Qwen3 tokens each.
+
+    export THINKQE_ALLOW_API_BROWSECOMP=1
+    CHAIN=true BATCH=true EVAL_ARGS='--log_trajectory true --quiet_log true --top_passages_format docids --top_passages_k 100' \
+        bash snellius/submit_runs.sh litellm/Qwen3.6 browsecomp                      # ThinkQE, Qwen3.6 backbone
+    sbatch snellius/rag_eval_bc.job $WORK/outputs/browsecomp_Qwen3.6__batched_s0   # final top 5 | BM25 top 5 | closed book
+    python snellius/rag_eval.py summary $WORK/outputs/browsecomp_Qwen3.6__batched_s0
+`rag_eval_bc.job` runs the three conditions as parallel processes in one 16-core rome job (16 SBU/h): the work is
+API calls, and genoa's minimum share is 24 cores per job (72 SBU/h for three jobs). The RAG step needs no retrieval,
+so it can also run on an existing ThinkQE run with another backbone; we used the finished
+`browsecomp_DeepSeek-R1-0528-Qwen3-8B__batched_s0` (expansions by DeepSeek-R1-0528-Qwen3-8B, answers by Qwen3.6). Its
+round 0 is identical to the Qwen3.6 run's, so the cached BM25 and closed-book answers are reused. A Qwen3.6-backbone
+ThinkQE run was stopped: during Nov 27–29 the proxy's Qwen3.6 backend (SURF willma) dropped connections and returned
+502s for hours at a time (1.8–54 requests/h at concurrency 8; ~90/h when healthy).
 
 ## CoverageBench CRUX (extension: information coverage)
 CoverageBench (arXiv 2603.20034, `hltcoe/coveragebench`, Apache-2.0) links each topic's nuggets (sub-questions) to the

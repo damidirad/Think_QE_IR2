@@ -1,5 +1,5 @@
 #!/bin/bash
-# RAG answer evaluation of finished ThinkQE BRIGHT runs (snellius/rag_eval.py) on a CPU node: answers and judge
+# RAG answer evaluation of finished ThinkQE BRIGHT or BrowseComp-Plus runs (snellius/rag_eval.py) on a CPU node: answers and judge
 # run on the UvA LiteLLM proxy, only BERTScore (roberta-large) runs locally. From the repo root:
 #   sbatch snellius/rag_eval.job $WORK/outputs/biology_Qwen3.6__batched_s0 [more run dirs ...] [-- rag_eval.py run args]
 #   e.g. all 7 domains, final round, top-5 (the defaults):
@@ -11,6 +11,7 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --time=12:00:00
 #SBATCH --output=rag_eval_%j.out
+#SBATCH --export=ALL   # pass THINKQE_* settings (e.g. THINKQE_ALLOW_API_BROWSECOMP) from the submitting shell
 
 set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"

@@ -30,6 +30,8 @@ Environment options (all optional):
   THINKQE_API_CONCURRENCY   parallel requests, default 8
   THINKQE_API_TIMEOUT       seconds per request, default 3600 (32k-token traces are slow)
   THINKQE_API_MAX_WAIT      total seconds of backoff per request before giving up, default 2700 (45 min)
+  THINKQE_API_ON_FAIL       "stop" (default): a request that gives up stops the job; "empty": it becomes an
+                            empty uncached sample (finish_reason "api_error") and the batch continues
   THINKQE_API_CACHE         cache folder, default $WORK/api_cache (or <repo>/api_cache); "off" disables it
   THINKQE_CHAT_KWARGS       chat-template options, e.g. '{"enable_thinking": false}', sent as chat_template_kwargs
 """
@@ -84,6 +86,7 @@ class LiteLLMCompletion(object):
         self.context = int(os.environ.get("THINKQE_API_CONTEXT", "32768"))
         self.concurrency = int(os.environ.get("THINKQE_API_CONCURRENCY", "8"))
         self.max_wait = float(os.environ.get("THINKQE_API_MAX_WAIT", "2700"))
+        self.on_fail_empty = os.environ.get("THINKQE_API_ON_FAIL", "stop").lower() == "empty"
         # retries are done by _create (long backoff), not by the SDK (a few seconds at most)
         self.client = OpenAI(base_url=api_base, api_key=_load_api_key(),
                              timeout=float(os.environ.get("THINKQE_API_TIMEOUT", "3600")), max_retries=0)
@@ -232,7 +235,18 @@ class LiteLLMCompletion(object):
 
         def one(job):
             pi, i = job
-            return self._sample(messages_list[pi], max_tokens, temperature, top_p, self.seed * 1000 + i)
+            try:
+                return self._sample(messages_list[pi], max_tokens, temperature, top_p, self.seed * 1000 + i)
+            except (openai.APIError, httpx.HTTPError) as e:
+                if not self.on_fail_empty:
+                    raise
+                # THINKQE_API_ON_FAIL=empty: one request that keeps failing (after THINKQE_API_MAX_WAIT of retries)
+                # becomes an empty, uncached sample with finish_reason "api_error" instead of stopping the batch.
+                with self._lock:
+                    self.usage["failed"] = self.usage.get("failed", 0) + 1
+                print(f"[LiteLLM gave up] prompt {pi} sample {i}: {type(e).__name__}: {str(e)[:120]} "
+                      f"-> empty answer (not cached; a rerun retries it)", flush=True)
+                return Sample("", "api_error", 0, 0, None, "")
 
         with ThreadPoolExecutor(max_workers=min(self.concurrency, len(jobs))) as pool:
             it = pool.map(one, jobs)

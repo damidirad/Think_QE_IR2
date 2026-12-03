@@ -1,11 +1,12 @@
 # ThinkQE results: Qwen3.6 (UvA LiteLLM API) on TREC DL, BRIGHT and CoverageBench (CRUX, CAsT 2020), plus BrowseComp-Plus
 
-Status 2026-12-02: all runs finished. Every run, including BrowseComp-Plus, CRUX and CAsT, passed `snellius/check_trajectory.py` (`check_trajectory_report.txt` in each run folder).
+Status 2026-12-03: all runs finished, including the BrowseComp-Plus RAG evaluation. Every run, including BrowseComp-Plus, CRUX and CAsT, passed `snellius/check_trajectory.py` (`check_trajectory_report.txt` in each run folder).
 
 - **ThinkQE retrieval runs:** 9 of 9 done (TREC DL19, DL20 and the 7 BRIGHT StackExchange domains).
 - **CoverageBench CRUX (information coverage):** done for CRUX-MultiNews and CRUX-DUC04, including RAG report evaluation with closed-book and BM25 baselines; see section 2d.
 - **CoverageBench CAsT 2020:** retrieval and RAG report evaluation done; see section 2e.
 - **BrowseComp-Plus run:** done with DeepSeek-R1-0528-Qwen3-8B on a local GPU; see section 2b.
+- **BrowseComp-Plus RAG evaluation:** done on that run's rankings, with Qwen3.6 answers, a gpt-oss-120b judge, and closed-book and BM25 baselines (2026-12-03); see section 2b.
 - **RAG answer evaluation:** done for all 7 BRIGHT domains, with closed-book and BM25 baselines (2026-11-24). TREC DL has no reference answers, so it has no RAG evaluation.
 - **Reproduction of the original paper (local models, 3 seeds):**
   - DL and BRIGHT results are merged with Qwen3.6 in section 1.
@@ -325,7 +326,7 @@ Words, as median / mean / 90th percentile / max, over all 749 queries:
 
 ## 2b. BrowseComp-Plus retrieval (DeepSeek-R1-0528-Qwen3-8B, local vLLM)
 
-Qwen3.6 was **not** run on BrowseComp-Plus. Its data must not be sent to an external API, and the LiteLLM backend refuses it. This run uses DeepSeek-R1-0528-Qwen3-8B on a local H100 with vLLM.
+This ThinkQE run uses DeepSeek-R1-0528-Qwen3-8B on a local H100 with vLLM. BrowseComp-Plus data goes to the UvA proxy only with the supervisor's approval and the opt-in `THINKQE_ALLOW_API_BROWSECOMP=1`; that was used for the RAG evaluation below, not for this run.
 
 - **Run:** Slurm job 29375184 on `gpu_h100`, 2 h 43 min, seed 0. It covers all 830 queries, with 1,660 generations per round and none missing the `</think>` split.
 - **ThinkQE settings:** same as above, with `--max_demo_len 512`.
@@ -345,6 +346,45 @@ What the table shows:
 - **Top of the ranking:** BrowseComp-Plus queries are long, multi-constraint puzzles, and single-shot BM25 retrieval is close to the floor. ThinkQE's top-10 metrics improve steadily over the rounds: gold nDCG@10 goes from 1.66 to 2.48, and R@5 from 1.39 to 2.53.
 - **Deep recall:** R@1000 falls as the accumulated expansions drift. Gold R@1000 drops from 17.7 after round 1 to 16.1, and evidence R@1000 from 13.7 to 12.2.
 - **Smoke run:** the 20-query run `browsecomp_DeepSeek-R1-0528-Qwen3-8B__smoke20_batched_s0` (jobs 29331147 and 29339037) was only a pipeline check. Its metrics are averaged over all 830 queries, so they are not meaningful.
+
+### BrowseComp-Plus RAG answer evaluation (Qwen3.6 answers, gpt-oss-120b judge; all 830 queries)
+
+Does ThinkQE's ranking help a reader answer the question? The same reader answers from three inputs: the top 5 documents of the run above (round 3), the BM25 top 5 (round 0, identical to the BrowseComp-Plus BM25 baseline), or no documents.
+
+- **Proxy use:** with the supervisor's approval, BrowseComp-Plus prompts were sent to the UvA LiteLLM proxy (opt-in `THINKQE_ALLOW_API_BROWSECOMP=1`). They were not sent to any other service.
+- **Expansion backbone:** the rankings come from the DeepSeek-R1-0528-Qwen3-8B run above, so the query expansions are not Qwen3.6's. A Qwen3.6-backbone ThinkQE run (job 29750627) was stopped in round 1: the proxy's Qwen3.6 backend (SURF willma) dropped connections and returned 502s for hours at a time (1.8–54 requests/h at concurrency 8, about 90/h when healthy). The reader is the same in all three conditions, so the comparison isolates the documents.
+- **Protocol:** BrowseComp-Plus prompts and grader (`search_agent/prompts.py`); see section 3, "BrowseComp-Plus RAG answer evaluation".
+
+| Condition | Accuracy | Correct | Calib. error | Mean conf. | EM | F1 | BERTScore (raw) | Cite prec. | Cite rec. | Evid. in top 5 | Gold in top 5 | Empty answers (32K cap / API error) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Closed book | 1.2 | 10 | 59.5 | 66.4 | 1.0 | 4.2 | 72.4 | – | – | – | – | 108 (73 / 35) |
+| BM25 top 5 (round 0) | 2.7 | 22 | 56.5 | 64.6 | 1.4 | 5.2 | 74.2 | 14.7 | 0.8 | 4.8 | 2.9 | 86 (73 / 7) |
+| ThinkQE top 5 (round 3) | 2.7 | 22 | 56.5 | 64.9 | 1.7 | 4.6 | 74.9 | 14.2 | 1.2 | 5.4 | 4.0 | 79 (64 / 12) |
+
+All values ×100 except the counts. "Evid./Gold in top 5" is the share of queries whose 5 documents include at least one evidence or gold document. Calibration error is BrowseComp-Plus's RMS over confidence bins.
+
+Paired comparison of the correct answers (exact McNemar test):
+
+| | Only the first correct | Only the second correct | Both correct | p |
+|---|---|---|---|---|
+| ThinkQE vs BM25 | 12 | 12 | 10 | 1.00 |
+| ThinkQE vs closed book | 18 | 6 | 4 | 0.023 |
+| BM25 vs closed book | 18 | 6 | 4 | 0.023 |
+
+Accuracy by whether the documents contain the answer:
+
+| Condition | Gold doc in top 5: queries | Accuracy | No gold doc: queries | Accuracy |
+|---|---|---|---|---|
+| BM25 top 5 | 24 | 50.0 (12) | 806 | 1.2 |
+| ThinkQE top 5 | 33 | 39.4 (13) | 797 | 1.1 |
+
+What the tables show:
+- **Documents help, ThinkQE's ranking does not add to it here.** Both rankings double the closed-book accuracy (22 vs 10 correct, p = 0.023), but ThinkQE and BM25 tie at 22 correct, and only 10 of those queries are the same.
+- **The answer has to be in the documents.** With a gold document in the top 5, the reader answers 39–50% correctly; without one, about 1%. ThinkQE puts a gold document in the top 5 for 33 queries instead of 24, but converts fewer of them (13 vs 12 correct), so its retrieval gain does not reach the answer.
+- **Hard benchmark for this reader.** Qwen3.6 reasons for 11–12K tokens per answer on average, and 8–9% of answers hit the 32K cap and come back empty. For context, BrowseComp-Plus reports 3.5% for Qwen3-32B and 28.7% for gpt-oss-120b as search agents with BM25; those agents search several times, while this setup reads one fixed top 5, so the numbers are not directly comparable.
+- **Overconfident.** Mean confidence is about 65% at 1–3% accuracy, so the calibration error is 56–60.
+- **Citations:** about 14% of cited documents are evidence documents, and the citations cover about 1% of all evidence documents.
+- **API errors:** 54 requests failed on the proxy for 6 hours each and count as wrong (`api_errors` in `metrics.json`). At these accuracies, re-sending them would change about one answer.
 
 ## 2c. Retrieval-dynamics analysis of the local-model runs (no API; from the paper draft)
 
@@ -625,6 +665,14 @@ RAG jobs: 29947778, plus 30023152, which reran the BM25 condition after a 45-min
   - BERTScore F1 uses `bert-score` 0.3.13 with roberta-large, layer 17. Both raw and baseline-rescaled scores are reported.
   - All metrics are macro-averaged over domains.
 
+### BrowseComp-Plus RAG answer evaluation (`snellius/rag_eval.py`, `snellius/rag_eval_bc.job`)
+- **Input:** the BrowseComp-Plus question and the top 5 documents of a ranking, each cut to its first 512 Qwen3 tokens, shown as `[docid]` + text. Run folders named `browsecomp_*` switch `rag_eval.py` to this protocol.
+- **Answer prompt:** BrowseComp-Plus's oracle prompt (`search_agent/prompts.py`, `QUERY_TEMPLATE_ORACLE`), adapted from "given documents" to "retrieved documents that may or may not contain the answer". It asks for `Explanation:` (citing docids in brackets), `Exact Answer:` and `Confidence:`. Closed book uses the simple-evals `QUERY_TEMPLATE` without documents.
+- **Answer model:** Qwen3.6 with thinking on, temperature 0.6, top_p 0.95, n = 1, seed 0, max 32768 tokens.
+- **Judge:** gpt-oss-120b, temperature 0, with BrowseComp-Plus's `GRADER_TEMPLATE` verbatim: it extracts the final answer and decides `correct: yes/no` against the short gold answer. Empty answers count as wrong without a judge call.
+- **Metrics:** accuracy, and calibration error as in BrowseComp-Plus (`evaluate_run.py`: RMS over bins of 100, at least 100 confidences). EM, F1 and BERTScore are computed on the `Exact Answer` line (the whole answer if missing); BERTScore is reported raw, because baseline rescaling is meaningless for 1–3-word answers. Citation precision and recall are measured against the evidence documents, with BrowseComp-Plus's citation parser.
+- **Jobs:** `rag_eval_bc.job` runs the three conditions as parallel processes in one 16-core rome job (16 SBU/h), because the work is API calls. `THINKQE_API_MAX_WAIT=21600` retries a request for up to 6 h; with `THINKQE_API_ON_FAIL=empty`, a request that still fails becomes an empty answer (`api_errors` in `metrics.json`) instead of stopping the condition.
+
 ### CoverageBench RAG report evaluation (`snellius/crux_rag_eval.py`, `snellius/crux_rag_eval.job`)
 - **Protocol:** CRUX (Ju et al. 2025, arXiv 2506.20051; github.com/DylanJoo/crux). Data from `DylanJHJ/crux` (Apache-2.0), downloaded by `snellius/prepare_crux.sh`.
 - **Report:** Qwen3.6 with thinking on, temperature 0.6, top_p 0.95, seed 0.
@@ -673,6 +721,7 @@ Root: `/scratch-shared/scur0920/thinkqe/outputs/`
 | stackoverflow | `stackoverflow_Qwen3.6__batched_s0/` | 29425754 |
 | sustainable_living | `sustainable_living_Qwen3.6__batched_s0/` | 29425755 |
 | BrowseComp-Plus (R1-0528-Qwen3-8B) | `browsecomp_DeepSeek-R1-0528-Qwen3-8B__batched_s0/` | 29375184 |
+| BrowseComp-Plus RAG evaluation | `browsecomp_DeepSeek-R1-0528-Qwen3-8B__batched_s0/rag_eval_{final_k5,r0_k5,closedbook}/`; logs `_logs/rag_eval_bc_29943794_{final,r0}.log`, `_logs/rag_eval_29890460.out` (closed book) | 29943794 (ThinkQE and BM25), 29890460 (closed book); earlier attempts 29832704, 29750627–30 |
 | BrowseComp-Plus smoke test (20 queries) | `browsecomp_DeepSeek-R1-0528-Qwen3-8B__smoke20_batched_s0/` | 29331147, 29339037 |
 | CRUX-MultiNews | `crux_multinews_Qwen3.6__batched_s0/` | 29620656 |
 | CRUX-DUC04 | `crux_duc04_Qwen3.6__batched_s0/` | 29620657 |
@@ -728,13 +777,13 @@ Files in each run folder:
   - `per_query.tsv`
   - `metrics.json`
 - `*.metrics_gold.json` (BrowseComp-Plus only): per-round metrics against the gold qrels. `*.metrics.json` there uses the evidence qrels.
-- `rag_eval_final_k5/` (BRIGHT only):
+- `rag_eval_final_k5/` (BRIGHT and the BrowseComp-Plus run; BrowseComp-Plus uses `*_browsecomp.jsonl` files):
   - `prompts_{short,long}.jsonl`
   - `answers_{short,long}.jsonl` (answer, reasoning, finish reason, tokens)
   - `judge_{short,long}.jsonl` (judge text and parsed score)
   - `per_query.tsv` (all metrics per query and style)
   - `metrics.json`
-- `rag_eval_r0_k5/` and `rag_eval_closedbook/` (BRIGHT only): the same files for the BM25 and closed-book baselines.
+- `rag_eval_r0_k5/` and `rag_eval_closedbook/` (BRIGHT and the BrowseComp-Plus run): the same files for the BM25 and closed-book baselines.
 
 Other locations:
 - **API response cache:** `/scratch-shared/scur0920/thinkqe/api_cache/`, readable by the owner only. Reruns with the same settings replay from it at no cost.
@@ -748,7 +797,7 @@ python snellius/rag_eval.py summary $WORK/outputs/*_Qwen3.6__batched_s0     # ad
 cat $WORK/outputs/<run>/metrics_per_round.txt
 ```
 
-**BrowseComp-Plus folders** contain the decrypted benchmark questions in plain text, in `*.topics.jsonl`, `trajectory.jsonl`, `*.responses.json` and the Slurm logs. They are readable by Snellius users, but the dataset's terms require they stay off the web. Do not copy them off Snellius, commit them to git, paste them into chatbots or send them to an API. Aggregate metrics, such as the table in section 2b, are fine to share.
+**BrowseComp-Plus folders** contain the decrypted benchmark questions in plain text, in `*.topics.jsonl`, `trajectory.jsonl`, `*.responses.json` and the Slurm logs. They are readable by Snellius users, but the dataset's terms require they stay off the web. Do not copy them off Snellius, commit them to git, paste them into chatbots or send them to an API. The one exception is the supervisor-approved UvA LiteLLM proxy used for the RAG evaluation in section 2b. The `rag_eval_*` folders there also hold the questions and gold answers (`prompts_browsecomp.jsonl`). Aggregate metrics, such as the table in section 2b, are fine to share.
 
 ### Retention
 `/scratch-shared` deletes files that have not been used for about 14 days.

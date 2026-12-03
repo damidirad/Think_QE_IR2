@@ -37,7 +37,9 @@ for d in "${DATASETS[@]}"; do
   if [ -n "${EXTRA:-}" ] && [ -z "${ETAG:-}" ]; then echo "Set ETAG (a short label) when using EXTRA"; exit 1; fi
   # API models (litellm/<name>): generation runs on the proxy, so a CPU node is enough (only BM25 runs locally)
   RES=(${PARTITION:+--partition=$PARTITION})
-  case $MODEL in litellm/*) RES=(--partition=${PARTITION:-genoa} --gpus=0 --cpus-per-task=16) ;; esac
+  case $MODEL in litellm/*) RES=(--partition=${PARTITION:-genoa} --gpus=0 --cpus-per-task=16)
+    # BrowseComp-Plus search peaks at ~26 GB RSS (16 CPUs on genoa default to 28 GB)
+    [ "$d" = browsecomp ] && RES+=(--mem=56G) ;; esac
   # CHAIN=true: each job starts after the previous one ended (one dataset at a time on a rate-limited API)
   DEP=(); [ "${CHAIN:-false}" = true ] && [ -n "${PREV:-}" ] && DEP=(--dependency=afterany:$PREV)
   PREV=$(MODEL=$MODEL BATCH=${BATCH:-false} SEED=${SEED:-0} EXTRA="${EXTRA:-}" ETAG="${ETAG:-}" EVAL_ARGS="${EVAL_ARGS:-}" sbatch --parsable --export=ALL --time=$T ${RES[@]+"${RES[@]}"} ${DEP[@]+"${DEP[@]}"} \
