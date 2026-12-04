@@ -90,8 +90,20 @@ def system_scores(spec, ds):
     qrels = load_qrels(ds)
     per_seed = []
     for rd in runs_for(model, variant, ds):
-        r = int(rnd) if rnd is not None else final_round(rd)
-        f = f"{rd}/bm25-aug{r}_result_retrieval.trec"
+        if variant.startswith("ada-"):
+            summary_path = os.path.join(rd, "adaptive_summary.json")
+            if not os.path.isfile(summary_path):
+                continue
+            with open(summary_path) as fp:
+                summary = json.load(fp)
+            r = int(rnd) if rnd is not None else summary["last_round"]
+            if r > summary["last_round"]:
+                continue
+            ranking = summary["final_ranking"] if rnd is None else f"bm25-aug{r}_result_retrieval.trec"
+        else:
+            r = int(rnd) if rnd is not None else final_round(rd)
+            ranking = f"bm25-aug{r}_result_retrieval.trec"
+        f = os.path.join(rd, ranking)
         mf = f + ".metrics.json"
         if not (os.path.exists(f) and os.path.exists(mf)):
             continue                      # round not finished

@@ -3,17 +3,23 @@
 # ~14 days without access: copy results you want to keep.
 export WORK=/scratch-shared/$USER/thinkqe
 export HF_HOME=$WORK/hf_cache
+# Isolate Qwen3's newer Transformers from the vLLM reproduction environment.
+export THINKQE_QWEN_TRANSFORMERS="$WORK/qwen-transformers-4.51.3"
 export PYSERINI_CACHE=$WORK/pyserini_cache
 export MODEL=${MODEL:-deepseek-ai/DeepSeek-R1-Distill-Qwen-14B}   # model used in the paper
 mkdir -p "$WORK" "$HF_HOME" "$PYSERINI_CACHE"
 
 # Callers source this file without arguments so the leading flag is consumed
 # before they read their model or dataset arguments.
-if [ "${1:-}" = --uv ]; then
-  shift
+if [ "${1:-}" = --uv ] || [ "$MODEL" = Qwen/Qwen3.6-27B-FP8 ]; then
+  if [ "${1:-}" = --uv ]; then shift; fi
   repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-  if [ ! -x "$repo_root/.venv/bin/python" ] || [ ! -r "$repo_root/.venv/bin/activate" ]; then
-    echo "ERROR: missing uv environment at $repo_root/.venv" >&2
+  venv_dir="$repo_root/.venv"
+  if [ "$MODEL" = Qwen/Qwen3.6-27B-FP8 ]; then
+    venv_dir="$WORK/qwen36-vllm"
+  fi
+  if [ ! -x "$venv_dir/bin/python" ] || [ ! -r "$venv_dir/bin/activate" ]; then
+    echo "ERROR: missing uv environment at $venv_dir" >&2
     return 1
   fi
 
@@ -22,10 +28,18 @@ if [ "${1:-}" = --uv ]; then
   JAVA_HOME=$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")
   export JAVA_HOME
   export JVM_PATH="$JAVA_HOME/lib/server/libjvm.so"
-  source "$repo_root/.venv/bin/activate"
+  source "$venv_dir/bin/activate"
   set -u
 
   case "$MODEL" in
+    Qwen/Qwen3.6-27B-FP8)
+      export THINKQE_MAX_NUM_SEQS="${THINKQE_MAX_NUM_SEQS:-32}" PYTHONFAULTHANDLER=1 PYTHONUNBUFFERED=1
+      export VLLM_USE_FLASHINFER_SAMPLER=0
+      cuda_dir=$(find "$venv_dir/lib" -maxdepth 6 -type d -path '*/site-packages/nvidia/cu13' -print -quit)
+      if [ -x "$cuda_dir/bin/nvcc" ]; then export CUDA_HOME="$cuda_dir"; fi
+      if [ -f "$JAVA_HOME/lib/libjsig.so" ]; then
+        export LD_PRELOAD="$JAVA_HOME/lib/libjsig.so${LD_PRELOAD:+:$LD_PRELOAD}"
+      fi ;;
     *Qwen3.8*) export THINKQE_TEXT_ONLY=1 THINKQE_MAX_NUM_SEQS=256 VLLM_USE_FLASHINFER_SAMPLER=0 PYTHONFAULTHANDLER=1 ;;
   esac
   echo "Using $(command -v python) (uv)"

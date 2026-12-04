@@ -1,5 +1,7 @@
 import argparse
 import os
+import shutil
+from collections import namedtuple
 
 from tqdm import tqdm
 from transformers import AutoTokenizer
@@ -327,6 +329,10 @@ class LuceneSearchInterface(object):
                     batch_topics, pseudo_batch_topic_ids, num_hits, num_thread,
                     query_generator=self.query_generator, fields=self.fields
                 )
+            missing = set(pseudo_batch_topic_ids) - results.keys()
+            if missing:
+                raise RuntimeError(f"Lucene batch search omitted query indices {sorted(missing)}; "
+                                   "see the preceding Java worker exception")
             results = [results[id_] for id_ in pseudo_batch_topic_ids]
         return results
 
@@ -489,12 +495,10 @@ def progressive_query_rewrite(
     return user_query, response_list, accumulated_query_expansions
 
 
-def main():
-    # # Add this line to set max clause count
-    # JBooleanQuery = autoclass('org.apache.lucene.search.BooleanQuery')
-    # JBooleanQuery.setMaxClauseCount(16384)  # or higher number as needed
+RankedHit = namedtuple("RankedHit", "docid score")
 
-    JLuceneSearcher = autoclass('io.anserini.search.SimpleSearcher')
+
+def main(adaptive_policy=None):
     parser = argparse.ArgumentParser(description='Search a Lucene index.')
     define_search_args(parser)
     parser.add_argument('--topics', type=str, metavar='topic_name', required=True,
@@ -529,6 +533,8 @@ def main():
                         help="In case of the difference between topics and qrels")
     parser.add_argument("--output_dir", type=str, required=True, help="Path to save outputs")
     parser.add_argument('--overwrite_output_dir', action='store_true', help="Overwrite existing output dir")
+    parser.add_argument("--resume", action="store_true",
+                        help="Reuse saved generations in the same output directory")
     parser.add_argument("--openai_api_key", type=str, default="none")
     parser.add_argument("--generation_model", type=str, default="deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
                         help="HF model for local vLLM, or litellm/<name> for a LiteLLM proxy (e.g. litellm/Qwen3.6)")
@@ -576,17 +582,62 @@ def main():
     parser.add_argument('--fast_truncate', type=lambda x: x.lower() == 'true', default=False,
                         help="Truncate passages (--max_demo_len) by tokenising only a prefix with the spaCy tokenizer; "
                              "same text as the original, needed for very long documents (BrowseComp-Plus)")
+    if adaptive_policy is not None:
+        adaptive_policy.add_arguments(parser)
     args = parser.parse_args()
+    if adaptive_policy is not None:
+        adaptive_policy.validate(parser, args)
 
-    if os.path.exists(args.output_dir) and os.listdir(args.output_dir) and not args.overwrite_output_dir:
-        raise ValueError(
-            "Output directory ({}) already exists and is not empty. Use --overwrite_output_dir to overcome.".format(
-                args.output_dir))
+    use_litellm = args.generation_model.startswith("litellm/")
+    if os.path.isdir(args.output_dir) and os.listdir(args.output_dir) and not (args.overwrite_output_dir or args.resume):
+        raise ValueError(f"Output directory {args.output_dir} is not empty. Use --overwrite_output_dir or --resume.")
 
-    if not os.path.exists(args.output_dir):
-        os.makedirs(args.output_dir)  # Create output directory if needed
+    os.makedirs(args.output_dir, exist_ok=True)
+    checkpoint = None
+    replay_local = args.resume and not use_litellm
+    saved_rounds = {}
+    saved_last_round = -1
+    if replay_local:
+        config_path = os.path.join(args.output_dir, "run_config.json")
+        if not os.path.isfile(config_path):
+            raise ValueError("Local --resume requires the original run_config.json from --log_trajectory true.")
+        prior_args = load_json(config_path)["args"]
+        differences = [key for key, value in vars(args).items()
+                       if key not in {"resume", "overwrite_output_dir", "trec_python_path"}
+                       and json.loads(json.dumps(value, default=str)) != prior_args.get(key)]
+        if differences:
+            raise ValueError(f"Local resume settings differ from the original run: {', '.join(differences)}")
+        saved_trajectory_path = os.path.join(args.output_dir, "trajectory.jsonl")
+        if os.path.isfile(saved_trajectory_path):
+            with open(saved_trajectory_path, encoding="utf-8") as fp:
+                for line in fp:
+                    entry = json.loads(line)
+                    for rec in entry["rounds"]:
+                        saved_rounds[str(entry["query_id"]), rec["round"]] = rec
+                        saved_last_round = max(saved_last_round, rec["round"])
 
-    if args.log_trajectory:
+    if use_litellm:
+        if "browsecomp" in args.topics and os.environ.get("THINKQE_ALLOW_API_BROWSECOMP") != "1":
+            raise SystemExit("Refusing to send BrowseComp-Plus data to an API. "
+                             "Set THINKQE_ALLOW_API_BROWSECOMP=1 only if its terms allow this proxy.")
+        from vllm_server.generation_checkpoint import GenerationCheckpoint
+
+        # Logging and output options can change without altering a generation request.
+        output_options = {"output_dir", "overwrite_output_dir", "resume", "openai_api_key",
+                          "log_trajectory", "trajectory_top_k", "quiet_log", "trec_python_path",
+                          "write_top_passages", "top_passages_format", "top_passages_k"}
+        settings = {key: value for key, value in vars(args).items() if key not in output_options}
+        if settings.get("embedding_index") is None:
+            settings.pop("embedding_index", None)
+        checkpoint = GenerationCheckpoint(os.path.join(args.output_dir, "generation_checkpoint.sqlite3"),
+                                          args.resume, settings)
+
+    if adaptive_policy is not None:
+        summary_path = os.path.join(args.output_dir, "adaptive_summary.json")
+        if os.path.exists(summary_path):
+            os.unlink(summary_path)
+
+    if args.log_trajectory and not replay_local:
         write_run_config(args, os.path.join(args.output_dir, "run_config.json"))
 
     # generation model
@@ -594,19 +645,24 @@ def main():
     THINK_SPLIT = args.think_split
     FAST_TRUNCATE = args.fast_truncate
     VERBOSE = not args.quiet_log
-    if args.generation_model.startswith("litellm/"):
-        # API extension: model served by a LiteLLM proxy, e.g. litellm/Qwen3.6 (no local GPU needed)
-        if "browsecomp" in args.topics and os.environ.get("THINKQE_ALLOW_API_BROWSECOMP") != "1":
-            # BrowseComp-Plus queries/documents must stay off the web (README_SNELLIUS.md); prompts would leave Snellius
-            raise SystemExit("Refusing to send BrowseComp-Plus data to an API. "
-                             "Set THINKQE_ALLOW_API_BROWSECOMP=1 only if its terms allow this proxy.")
-        from vllm_server.litellm_completion import LiteLLMCompletion
-        openai_api = LiteLLMCompletion(model_name=args.generation_model, api_base=args.api_base,
-                                       control_thinking=args.no_thinking, seed=args.seed)
-    else:
-        from vllm_server.vllm_completion import VLLMCompletion
-        openai_api = VLLMCompletion(model_name=args.generation_model, control_thinking=args.no_thinking, seed=args.seed)
-    openai_api.verbose = VERBOSE
+    openai_api = None
+
+    def generation_api():
+        nonlocal openai_api
+        if openai_api is None:
+            if use_litellm:
+                from vllm_server.litellm_completion import LiteLLMCompletion
+                openai_api = LiteLLMCompletion(model_name=args.generation_model, api_base=args.api_base,
+                                               control_thinking=args.no_thinking, seed=args.seed, checkpoint=checkpoint)
+            else:
+                from vllm_server.vllm_completion import VLLMCompletion
+                openai_api = VLLMCompletion(model_name=args.generation_model, control_thinking=args.no_thinking,
+                                           seed=args.seed)
+            openai_api.verbose = VERBOSE
+        return openai_api
+
+    if not replay_local:
+        generation_api()
 
     # query data
     query_iterator = get_query_iterator(args.topics, TopicsFormat(args.topics_format))
@@ -629,14 +685,31 @@ def main():
         org_qid_query_list = [(k, v) for k, v in query_iterator if k in qrels]
     print(f"The number of query is {len(org_qid_query_list)}")
 
-    # my own api
+    # Accumulated expansions can exceed Lucene's default 1024 Boolean clauses.
+    autoclass("org.apache.lucene.search.IndexSearcher").setMaxClauseCount(65536)
     search_api = LuceneSearchInterface(args)
     # added: --text_index, passage texts come from this index by docid (--index is then a docids-only index, which
     # gives the same BM25 ranking without loading every hit's stored document)
     text_searcher = LuceneSearcher(args.text_index) if args.text_index else None
     trec_eval = TrecEvaluator(args.trec_python_path)
 
-    # round 1 - regular bm25
+    active_queries = org_qid_query_list
+    if adaptive_policy is not None:
+        if not active_queries:
+            raise ValueError("AdaThinkQE needs at least one query")
+        stopping = adaptive_policy(args, search_api)
+        latest_queries = dict(org_qid_query_list)
+        latest_hits = {}
+        decisions_by_query = {qid: [] for qid, _ in org_qid_query_list}
+
+        def document_text(docid):
+            doc = (text_searcher or search_api.searcher).doc(docid)
+            raw = doc.raw() if doc is not None else None
+            if raw is None:
+                raise ValueError(f"no stored text for {docid}: use --text_index with a textless index")
+            return passage_text(raw, args.answer_key)
+
+    # Round 0 retrieves with the original query.
     last_top_passages = dict()  # qid2passages
     iter_org_qid_query_list = org_qid_query_list
 
@@ -661,15 +734,26 @@ def main():
     round_num = args.num_interaction + 1
     for ridx in range(round_num):
         output_path_bm25 = os.path.join(args.output_dir, f'bm25-aug{ridx}_result_retrieval.trec')
-        round_recs = {qid: {"round": ridx} for qid, _ in org_qid_query_list} if args.log_trajectory else None
+        round_recs = {qid: {"round": ridx} for qid, _ in active_queries} if args.log_trajectory else None
+        qid2responses = {}
+        responses_path = output_path_bm25 + ".responses.json"
+        saved_responses = None
+        if replay_local and flag_gen_aug and os.path.isfile(responses_path):
+            saved_responses = load_json(responses_path)
+            if set(saved_responses) != {str(qid) for qid, _ in active_queries} or any(
+                len(samples) != args.gen_num or any(not isinstance(sample, str) for sample in samples)
+                for samples in saved_responses.values()
+            ):
+                raise ValueError(f"Saved generations do not match the active queries and samples in round {ridx}")
+            print(f"Round {ridx}: reusing saved generations for {len(saved_responses)} queries")
+
         if flag_gen_aug:
             # # data generation
             aug_qid_query_list = []
-            qid2responses = dict()
             pending = []  # (topic_id, query, messages), used when --batch_generation is on
             n_skipped = n_shown = 0  # added: for the --quiet_log round summary
 
-            for index, (topic_id, query) in enumerate(tqdm(org_qid_query_list, total=len(org_qid_query_list))):
+            for topic_id, query in tqdm(active_queries, total=len(active_queries)):
                 # Get top passages but filter out previously seen ones
                 all_passages = last_top_passages[topic_id]
                 all_docids = last_top_docids[topic_id]  # added (logging): docid of each passage
@@ -718,21 +802,26 @@ def main():
                     rec["llm_input_docids"] = top_docids   # the documents the LLM read, in prompt order
                     rec["skipped_by_filter"] = skipped
 
+                if saved_responses is not None:
+                    pending.append((topic_id, query, None))
+                    continue
                 if args.batch_generation:
                     # Batched mode: only build the prompt now; generate for all queries after the loop
                     pending.append((topic_id, query, build_expansion_messages(
                         query, top_passages, args.max_demo_len, args.expansion_method)))
                     continue
 
+                request_keys = {"checkpoint_key": (ridx, str(topic_id))} if use_litellm else {}
                 query_aug, response_list, accumulated_query_expansions = progressive_query_rewrite(
-                    openai_api, query, top_passages, n=args.gen_num,
+                    generation_api(), query, top_passages, n=args.gen_num,
                     max_demo_len=args.max_demo_len, index=args.index,
                     expansion_method=args.expansion_method,
                     temperature=args.temperature, max_tokens=args.max_tokens,
                     reqeat_weight=args.reqeat_weight,
                     accumulated_query_expansions=accumulated_query_expansions,
                     accumulate=args.accumulate,
-                    topic_id=topic_id
+                    topic_id=topic_id,
+                    **request_keys,
                 )
                 aug_qid_query_list.append((topic_id, query_aug))
                 vprint(topic_id, "|||", query_aug)
@@ -742,11 +831,16 @@ def main():
                     log_generation(round_recs[topic_id], openai_api.last_prompts[0],
                                    openai_api.last_meta[0], response_list)
 
-            if args.batch_generation:
-                # One vLLM call for every query in this round
-                all_responses = openai_api.completion_chat_batch(
-                    [m for _, _, m in pending], n=args.gen_num,
-                    temperature=args.temperature, max_tokens=args.max_tokens)
+            if args.batch_generation or saved_responses is not None:
+                if saved_responses is not None:
+                    all_responses = [saved_responses[str(qid)] for qid, _, _ in pending]
+                else:
+                    request_keys = {}
+                    if use_litellm:
+                        request_keys["checkpoint_keys"] = [(ridx, str(qid)) for qid, _, _ in pending]
+                    all_responses = generation_api().completion_chat_batch(
+                        [m for _, _, m in pending], n=args.gen_num,
+                        temperature=args.temperature, max_tokens=args.max_tokens, **request_keys)
                 for pi, ((topic_id, query, _), response_list) in enumerate(zip(pending, all_responses)):
                     query_aug, accumulated_query_expansions = finalize_query_rewrite(
                         query, response_list, args.reqeat_weight,
@@ -755,10 +849,21 @@ def main():
                     vprint(topic_id, "|||", query_aug)
                     qid2responses[topic_id] = response_list
                     if args.log_trajectory:
-                        log_generation(round_recs[topic_id], openai_api.last_prompts[pi],
-                                       openai_api.last_meta[pi], response_list)
+                        rec = round_recs[topic_id]
+                        if saved_responses is None:
+                            log_generation(rec, openai_api.last_prompts[pi], openai_api.last_meta[pi], response_list)
+                        else:
+                            saved = saved_rounds.get((str(topic_id), ridx), {})
+                            if saved and (saved["responses"] != response_list
+                                          or saved["llm_input_docids"] != rec["llm_input_docids"]):
+                                raise ValueError(f"Recorded generations or feedback differ for {topic_id}, round {ridx}")
+                            log_generation(rec, saved.get("prompt"), saved, response_list)
+                            if rec["prompt"] is None:
+                                rec["generation_metadata_unavailable"] = True
 
-            save_json(qid2responses, output_path_bm25 + ".responses.json")
+            if saved_responses is None:
+                save_json(qid2responses, responses_path + ".tmp")
+                os.replace(responses_path + ".tmp", responses_path)
             iter_org_qid_query_list = aug_qid_query_list
             if not VERBOSE:
                 gens = [r for rl in qid2responses.values() for r in rl]
@@ -768,17 +873,31 @@ def main():
                       + (f", {PASSAGES_LOADED_ON_DEMAND} texts loaded on demand so far" if args.passage_text_depth > 0 else ""))
     
         # save query
-        save_jsonl(iter_org_qid_query_list, output_path_bm25 + ".topics.jsonl")
+        if adaptive_policy is not None:
+            latest_queries.update(iter_org_qid_query_list)
+            output_queries = [(qid, latest_queries[qid]) for qid, _ in org_qid_query_list]
+        else:
+            output_queries = iter_org_qid_query_list
+        topics_path = output_path_bm25 + ".topics.jsonl"
+        if saved_responses is not None and os.path.isfile(topics_path):
+            with open(topics_path, encoding="utf-8") as fp:
+                if [tuple(json.loads(line)) for line in fp] != output_queries:
+                    raise ValueError(f"BM25 queries differ from the original run in round {ridx}")
+        else:
+            save_jsonl(output_queries, topics_path)
 
         output_writer = get_output_writer(
-            output_path_bm25, OutputFormat(args.output_format),
+            output_path_bm25 + ".tmp", OutputFormat(args.output_format),
             'w', max_hits=args.hits, tag='Anserini', topics=query_iterator.topics, use_max_passage=args.max_passage,
             max_passage_delimiter=args.max_passage_delimiter, max_passage_hits=args.max_passage_hits)
 
         bm25_queries = dict(iter_org_qid_query_list) if args.log_trajectory else None
         with output_writer:
             for topic_id, hits in search_iterator(args, search_api, iter_org_qid_query_list):
-                output_writer.write(topic_id, hits)
+                if adaptive_policy is None:
+                    output_writer.write(topic_id, hits)
+                else:
+                    latest_hits[topic_id] = [RankedHit(hit.docid, float(hit.score)) for hit in hits]
                 # save passage result
                 passages = []
                 # (at least keep_passage_num texts: the filter's top-K sets below are built from them)
@@ -806,6 +925,25 @@ def main():
                     # For the first round, just store the top passages
                     last_top_k_passages[topic_id] = set(passages[:args.keep_passage_num])
 
+            if adaptive_policy is not None:
+                for topic_id, _ in org_qid_query_list:
+                    output_writer.write(topic_id, latest_hits[topic_id])
+        os.replace(output_path_bm25 + ".tmp", output_path_bm25)
+
+        if adaptive_policy is not None:
+            decisions = stopping.evaluate(
+                ridx, {qid: last_top_docids[qid] for qid, _ in active_queries},
+                latest_queries, {qid: extract_expansions(responses) for qid, responses in qid2responses.items()},
+                document_text,
+            )
+            for qid, decision in decisions.items():
+                decisions_by_query[qid].append({"round": ridx, **decision})
+                if args.log_trajectory:
+                    round_recs[qid]["stopping"] = decision
+            active_queries = [(qid, query) for qid, query in active_queries
+                              if qid not in decisions or decisions[qid]["stop_reason"] is None]
+            print(f"AdaThinkQE round {ridx}: {len(active_queries)} queries still active")
+
         # save top passages
         if args.write_top_passages:
             if args.top_passages_format == "text" and args.top_passages_k <= 0:
@@ -828,14 +966,48 @@ def main():
         if args.log_trajectory:
             for qid, rec in round_recs.items():
                 trajectory[qid]["rounds"].append(rec)
-            write_trajectory(trajectory, trajectory_path)
+            if ridx >= saved_last_round:
+                write_trajectory(trajectory, trajectory_path)
 
+        if adaptive_policy is not None and not active_queries:
+            break
         flag_gen_aug = True
 
+    if adaptive_policy is not None:
+        final_ranking = "final_result_retrieval.trec"
+        final_metrics = final_ranking + ".metrics.json"
+        shutil.copyfile(output_path_bm25, os.path.join(args.output_dir, final_ranking))
+        shutil.copyfile(output_path_bm25 + ".metrics.json", os.path.join(args.output_dir, final_metrics))
+        summary = {
+            "strategy": args.early_stopping,
+            "threshold": args.stopping_threshold,
+            "embedding_model": args.embedding_model if args.early_stopping == "semantic-novelty" else None,
+            "embedding_backend": (
+                "prebuilt_faiss_flat_ip" if args.embedding_index else "local_cuda"
+            ) if args.early_stopping == "semantic-novelty" else None,
+            "max_expansion_rounds": args.num_interaction,
+            "last_round": ridx,
+            "final_ranking": final_ranking,
+            "final_metrics": final_metrics,
+            "mean_expansion_rounds": sum(map(len, decisions_by_query.values())) / len(org_qid_query_list),
+            "queries": decisions_by_query,
+        }
+        if args.embedding_index:
+            summary["embedding_index"] = args.embedding_index
+        tmp = summary_path + ".tmp"
+        save_json(summary, tmp)
+        os.replace(tmp, summary_path)
 
-if __name__ == '__main__':
+    if checkpoint is not None:
+        print(openai_api._usage_line())
+        checkpoint.close()
+
+
+def run_cli(adaptive_policy=None):
     try:
-        main()
+        main(adaptive_policy)
+    except SystemExit:
+        raise
     except BaseException:
         # added: on an error, exit at once; otherwise the vLLM engine process can keep the job alive until the time limit
         import sys, traceback
@@ -844,9 +1016,5 @@ if __name__ == '__main__':
         os._exit(1)
 
 
-
-
-
-
-
-
+if __name__ == '__main__':
+    run_cli()

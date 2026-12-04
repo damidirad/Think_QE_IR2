@@ -72,6 +72,119 @@ the reasoning separately and it is put back as `<reasoning>\n</think>\n\n<answer
 Every request spends proxy credits: smoke-test with `EXTRA='--num_interaction 1' ETAG=r1` and watch the
 "LiteLLM usage so far" lines in the log. Refuses BrowseComp-Plus (its data must stay off the web).
 
+### Retry and resume a LiteLLM job
+
+HTTP 502 and 504 retry the failed generation sample until it succeeds or the
+job ends. The default cooldown is five seconds between API requests, including
+successful requests and retries. The cooldown applies within each job.
+`THINKQE_API_RETRY_DELAY` changes the cooldown, and a longer server-provided
+`Retry-After` delay takes precedence. Other transient errors use
+`THINKQE_API_MAX_RETRIES` (eight retries by default). For proxy load, set
+`THINKQE_API_CONCURRENCY=1`. The Slurm wall-time still applies.
+
+Each successful sample is saved immediately to `generation_checkpoint.sqlite3`
+in the output directory. Resubmit an interrupted run with `--resume` and the
+same strategy, datasets, `EXTRA`, `ETAG`, `SEED`, and `BATCH`. Retry, concurrency,
+and logging options can change. For example, to retry the ranking run for
+biology:
+
+```bash
+THINKQE_API_CONCURRENCY=1 BATCH=false SEED=0 ETAG=j080-r3 \
+EXTRA='--num_interaction 3 --stopping-threshold 0.80' \
+EVAL_ARGS='--quiet_log true --log_trajectory true --top_passages_format docids --top_passages_k 20' \
+bash snellius/submit_runs.sh --uv --resume --early-stopping ranking-convergence litellm/Qwen3.6 biology
+```
+
+The runner rebuilds local retrieval and stopping state using the saved samples.
+Only missing generations go to LiteLLM. A run without an existing checkpoint
+starts with zero saved samples. A launch without `--resume` starts a fresh
+checkpoint for that output directory.
+
+## AdaThinkQE early stopping
+
+Pass `--early-stopping` before the model in the usual launcher. Ranking convergence
+and lexical gain support both LiteLLM and local vLLM generation. BRIGHT semantic
+novelty uses prebuilt vectors on CPU and also supports both generation backends.
+For DL19/DL20, semantic novelty uses LiteLLM and one GPU for on-demand Qwen
+embeddings. `all` runs DL19, DL20 and all seven BRIGHT domains.
+Omit `--uv` to use the usual Conda environment, except local Qwen3.6, which selects
+its dedicated environment automatically.
+
+For local generation with the checkpoint behind UvA's Qwen3.6 alias, pass
+`Qwen/Qwen3.6-27B-FP8`. Snellius uses one H100 and the dedicated environment at
+`$WORK/qwen36-vllm` (vLLM 0.31.0). The job reads the model offline from
+`$WORK/hf_cache`. Use `BATCH=true` to batch generation across active queries.
+Set the split marker to `</think>` to handle either whitespace style in raw local
+generations, for example `EXTRA='--think_split "</think>"'`.
+The CUDA JIT toolchain in this environment uses CUDA 13.0 to match PyTorch's
+runtime headers. If rebuilding it, pin `nvidia-cuda-nvcc==13.0.88`,
+`nvidia-cuda-crt==13.0.88`, `nvidia-nvvm==13.0.88`, and `nvidia-cuda-cccl==13.0.85`.
+
+Local vLLM runs with `--log_trajectory true` also support `--resume`. Reuse the
+same run directory and settings. The runner replays saved generation rounds and
+loads vLLM only if it reaches a round with missing responses. If retrieval
+failed after generation was saved, the recovered trajectory retains the exact
+responses and marks any missing engine metadata.
+
+The Python environment needs the same spaCy model as ThinkQE
+(`python -m spacy download en_core_web_sm`).
+
+For BRIGHT semantic novelty, install the published FAISS indexes on the login node:
+
+```bash
+python snellius/download_bright_embeddings.py
+```
+
+The installer verifies the archive checksums and extracts each split under
+`$WORK/bright_embeddings/reason-embed-qwen3-4b-0928`. Set `BRIGHT_EMBEDDING_ROOT`
+if the indexes live elsewhere. The job reads their passage vectors by ID and
+continues to use BM25 for retrieval. The vectors were produced with
+`hanhainebula/reason-embed-qwen3-4b-0928`. Semantic novelty compares passages,
+so it uses the vectors directly without embedding queries or loading that checkpoint.
+
+For DL19/DL20 semantic novelty, cache the on-demand model on the login node:
+
+```bash
+bash snellius/setup_qwen_embeddings.sh --uv
+```
+
+The setup puts the checkpoint in the shared Hugging Face cache. For uv, it also
+installs Transformers 4.51.3 in a separate scratch directory used by semantic
+jobs, preserving the Transformers version in the repository environment.
+Without `--uv`, use the `thinkqe_qwen3` Conda environment with Transformers ≥ 4.51.
+
+```bash
+bash snellius/submit_runs.sh --uv --early-stopping ranking-convergence litellm/Qwen3.6 all
+bash snellius/submit_runs.sh --uv --early-stopping semantic-novelty litellm/Qwen3.6 all
+bash snellius/submit_runs.sh --uv --early-stopping lexical-information-gain litellm/Qwen3.6 all
+```
+
+| Strategy | Per-query score and default stopping threshold |
+| --- | --- |
+| `ranking-convergence` | Jaccard similarity of the latest and previous top 10 document ID sets. Stop at ≥ 0.80. |
+| `semantic-novelty` | For each previously unseen document in the latest top 10, compute one minus its highest cosine similarity to any document in that query's earlier top 10s, including BM25 round 0. Stop when the mean is ≤ 0.15. No new documents gives 0. New documents with an empty history continue. |
+| `lexical-information-gain` | Fraction of BM25 IDF weight in the current round's unique expansion terms that is new to the query. Combine all samples from the round and compare against the original query plus every earlier expansion, even with `--accumulate false`. Use Lucene's English analyzer and `contents` document frequencies. Terms absent from the index contribute zero, and zero total weight gives a score of 0. Stop at ≤ 0.10. |
+
+The ranking and semantic policies use retrieval results before feedback passage
+filtering. Decisions follow retrieval, starting after the first expansion. The
+cap is three expansion rounds. At the cap the reason is `round_limit` and no
+additional signal is computed. The thresholds are initial experiment settings.
+Override one with, for example, `EXTRA='--stopping-threshold 0.9' ETAG=j90`.
+
+On-demand semantic novelty loads [Qwen/Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)
+from the local cache on the allocated GPU. The policy embeds up to the first
+8,000 characters of each document and caches vectors by document ID within the
+run. To use another Qwen3 embedding checkpoint, cache it with the setup script
+and pass its Hugging Face model ID or local directory via `--embedding-model`
+in `EXTRA`.
+
+Adaptive outputs are tagged `__ada-<strategy>_s<seed>` (plus any `ETAG` or batch tag).
+Each round's TREC file includes stopped queries' last rankings. Only active
+queries appear in that round's response files and generation traces.
+`final_result_retrieval.trec` and its metrics contain each query's final ranking.
+`adaptive_summary.json` records completion, per-query scores and stop reasons,
+and the mean number of expansion rounds.
+
 Monitor: `squeue -u $USER`; logs are `thinkqe_tqe_<dataset>_<model>_<jobid>.out` in the repo root.
 Outputs: `/scratch-shared/$USER/thinkqe/outputs/<dataset>_<model>/` (cleaned after ~14 days unused; copy what you keep).
 

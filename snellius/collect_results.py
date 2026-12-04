@@ -71,10 +71,30 @@ for run in glob.glob(f"{OUT}/*"):
     if os.path.exists(ea):
         m_ = re.search(r"--num_interaction\s+(\d+)", open(ea).read())
         if m_: rec["rounds"] = int(m_.group(1))
+    adaptive = variant.startswith("ada-")
+    if adaptive:
+        summary_path = os.path.join(run, "adaptive_summary.json")
+        if not os.path.isfile(summary_path):
+            runs.setdefault((model, variant), {})[ds] = rec
+            continue
+        with open(summary_path) as fp:
+            summary = json.load(fp)
+        rec["rounds"] = summary["last_round"]
+        rec["max_expansion_rounds"] = summary["max_expansion_rounds"]
+        rec["mean_expansion_rounds"] = summary["mean_expansion_rounds"]
+        files = files[:summary["last_round"] + 1]
+        response_files = [f"{run}/bm25-aug{r}_result_retrieval.trec.responses.json"
+                          for r in range(1, summary["last_round"] + 1)]
+    else:
+        response_files = glob.glob(f"{run}/*.responses.json")
     if files:
         try:
-            m = json.load(open(files[-1]))
+            metrics_path = os.path.join(run, summary["final_metrics"]) if adaptive else files[-1]
+            m = json.load(open(metrics_path))
         except (json.JSONDecodeError, OSError):   # file being written by a running job
+            if adaptive:
+                runs.setdefault((model, variant), {})[ds] = rec
+                continue
             files = files[:-1]
             if not files:
                 runs.setdefault((model, variant), {})[ds] = rec; continue
@@ -86,7 +106,7 @@ for run in glob.glob(f"{OUT}/*"):
             try: rec["by_round"][int(f.split("bm25-aug")[1].split("_")[0])] = json.load(open(f)).get("ndcg@10")
             except (json.JSONDecodeError, OSError): pass
         n = noclose = nonl = 0
-        for f in glob.glob(f"{run}/*.responses.json"):
+        for f in response_files:
             try: data = json.load(open(f))
             except (json.JSONDecodeError, OSError): continue   # being written
             for resps in data.values():
@@ -98,7 +118,7 @@ for run in glob.glob(f"{OUT}/*"):
     runs.setdefault((model, variant), {})[ds] = rec
 
 if not runs: print(f"No runs found in {OUT}"); sys.exit()
-print("DL19/DL20: mAP/nDCG@10/R@1k.  BRIGHT: nDCG@10.  Only finished runs (last round reached) are final.")
+print("DL19/DL20: mAP/nDCG@10/R@1k.  BRIGHT: nDCG@10.  Only completed runs are final.")
 for (model, variant) in sorted(runs):
     print(f"\n== {model} [{variant}]")
     recs = runs[(model, variant)]
@@ -111,6 +131,8 @@ for (model, variant) in sorted(runs):
         theirs = fmt3(p) if ds in ("dl19", "dl20") else fmt(p)
         note = f"round {r['round']}/{r['rounds']}" + (f", {r['noclose']}/{r['n']} no </think>" if r["noclose"] else "") \
                + (f", {r['nonl']}/{r['n']} </think> without newline" if r["nonl"] else "")
+        if "mean_expansion_rounds" in r:
+            note += f", mean expansions {r['mean_expansion_rounds']:.2f}, cap {r['max_expansion_rounds']}"
         print(f"  {ds:19s} ours {ours} | paper {theirs} | {note}")
     done = [recs[d]["vals"][0] for d in BRIGHT if d in recs and recs[d]["round"] == recs[d]["rounds"]]
     if len(done) == 7:

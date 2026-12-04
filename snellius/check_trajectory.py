@@ -36,7 +36,12 @@ for k in ("git_commit", "slurm_job_id"):
     if not cfg.get(k): err("run_config", f"{k} missing")
 for k, v in cfg["versions"].items():
     if not v and k in ("vllm", "torch", "transformers", "pyserini"): err("run_config", f"version of {k} missing")
-R = args["num_interaction"] + 1
+adaptive = "early_stopping" in args
+summary = None
+if adaptive:
+    with open(f"{D}/adaptive_summary.json") as fp:
+        summary = json.load(fp)
+R = (summary["last_round"] if adaptive else args["num_interaction"]) + 1
 K = args["keep_passage_num"]
 TOPK = args["trajectory_top_k"]
 THINK = args["think_split"]
@@ -56,6 +61,9 @@ def load_trec(p):
 trec = [load_trec(f"{D}/bm25-aug{r}_result_retrieval.trec") for r in range(R)]
 topics = [dict(tuple(json.loads(l)) for l in open(f"{D}/bm25-aug{r}_result_retrieval.trec.topics.jsonl")) for r in range(R)]
 resp = [None] + [json.load(open(f"{D}/bm25-aug{r}_result_retrieval.trec.responses.json")) for r in range(1, R)]
+if adaptive:
+    if load_trec(f"{D}/{summary['final_ranking']}") != trec[-1]:
+        err("final_ranking", "final ranking differs from the last round")
 
 # ---------- passage texts (as thinkqe.py builds them) and truncation ----------
 from pyserini.search.lucene import LuceneSearcher
@@ -80,7 +88,19 @@ stats = defaultdict(int)
 for t in traj:
     q, query, rounds = t["query_id"], t["query"], t["rounds"]
     qs = str(q)   # .trec / responses.json keys are strings; query_id may be an int (DL19/DL20)
-    if len(rounds) != R: err("rounds", f"{q}: {len(rounds)} rounds"); continue
+    if adaptive:
+        decisions = summary["queries"].get(qs, [])
+        if (not 2 <= len(rounds) <= R or len(decisions) != len(rounds) - 1
+                or any(d["stop_reason"] is not None for d in decisions[:-1])
+                or decisions[-1]["stop_reason"] is None):
+            err("rounds", f"{q}: invalid adaptive decision history"); continue
+        for r in range(len(rounds), R):
+            if (topics[r].get(q) != topics[len(rounds) - 1].get(q)
+                    or trec[r].get(qs, []) != trec[len(rounds) - 1].get(qs, [])
+                    or qs in resp[r]):
+                err("carry_forward", f"{q} r{r}: stopped query changed or generated more responses")
+    elif len(rounds) != R:
+        err("rounds", f"{q}: {len(rounds)} rounds"); continue
     seen, last_k, last_last_k = set(), set(), set()   # filter state, replayed on texts
     acc = []
     for r, rec in enumerate(rounds):
@@ -91,6 +111,10 @@ for t in traj:
         if rec["top_docids"] != [d for d, _ in trec[r][qs][:TOPK]]: err("top_docids", f"{q} r{r} != .trec")
         if any(abs(x - y) > 1e-3 for x, (_, y) in zip(rec["top_scores"], trec[r][qs])): err("top_scores", f"{q} r{r}")
         if r > 0:
+            if adaptive:
+                decision = decisions[r - 1]
+                if decision != {"round": r, **rec.get("stopping", {})}:
+                    err("stopping", f"{q} r{r}: trajectory and summary disagree")
             # replay the filter on the previous round's ranking
             prev = rounds[r - 1]["top_docids"]
             exp_in, exp_skip = [], []
@@ -112,24 +136,34 @@ for t in traj:
             if got_skip != exp_skip: err("skipped_by_filter", f"{q} r{r}: {got_skip} != replay {exp_skip}")
             stats["skipped"] += len(got_skip); stats["max_rank_read"] = max(stats["max_rank_read"],
                 max([prev.index(d) + 1 for d in rec["llm_input_docids"]] or [0]))
-            # prompt
-            psgs = [text_of(d) for d in rec["llm_input_docids"]]
-            if args["max_demo_len"]: psgs = [truncate(p, args["max_demo_len"]) for p in psgs]
-            user = get_prompt(args["expansion_method"], query, "\n".join(f"{i+1}. {p}" for i, p in enumerate(psgs)))
-            if user not in rec["prompt"]: err("prompt", f"{q} r{r}: rebuilt user prompt not found in logged prompt")
-            # generations
+            # Generations recovered after a retrieval failure may lack their original engine metadata.
+            missing_meta = rec.get("generation_metadata_unavailable", False)
+            if not missing_meta:
+                psgs = [text_of(d) for d in rec["llm_input_docids"]]
+                if args["max_demo_len"]: psgs = [truncate(p, args["max_demo_len"]) for p in psgs]
+                user = get_prompt(args["expansion_method"], query, "\n".join(f"{i+1}. {p}" for i, p in enumerate(psgs)))
+                if user not in rec["prompt"]: err("prompt", f"{q} r{r}: rebuilt user prompt not found in logged prompt")
             if rec["responses"] != resp[r][qs]: err("responses", f"{q} r{r} != responses.json")
             n = args["gen_num"]
-            for k in ("responses", "finish_reasons", "completion_tokens", "think_split_found", "expansions"):
+            for k in ("responses", "think_split_found", "expansions"):
                 if len(rec[k]) != n: err("generation", f"{q} r{r}: {k} has {len(rec[k])} entries, expected {n}")
             if rec["expansions"] != [x.split(THINK)[-1] for x in rec["responses"]]: err("expansions", f"{q} r{r}")
             if rec["think_split_found"] != [THINK in x for x in rec["responses"]]: err("think_split_found", f"{q} r{r}")
-            if not isinstance(rec["prompt_tokens"], int) or rec["prompt_tokens"] <= 0: err("prompt_tokens", f"{q} r{r}")
-            for fr, nt in zip(rec["finish_reasons"], rec["completion_tokens"]):
-                if fr not in ("stop", "length"): err("finish_reasons", f"{q} r{r}: {fr}")
-                if not isinstance(nt, int) or nt <= 0: err("completion_tokens", f"{q} r{r}: {nt}")
-                if rec["prompt_tokens"] + nt > 32768: err("completion_tokens", f"{q} r{r}: prompt+completion > 32768")
-                stats[f"finish_{fr}"] += 1; stats["completion_tokens"] += nt; stats["generations"] += 1
+            stats["generations"] += len(rec["responses"])
+            if missing_meta:
+                if any(rec[k] is not None for k in ("prompt", "prompt_tokens", "finish_reasons", "completion_tokens")):
+                    err("generation", f"{q} r{r}: missing metadata must be null")
+                stats["generations_without_metadata"] += len(rec["responses"])
+            else:
+                for k in ("finish_reasons", "completion_tokens"):
+                    if len(rec[k]) != n: err("generation", f"{q} r{r}: {k} has {len(rec[k])} entries, expected {n}")
+                if not isinstance(rec["prompt_tokens"], int) or rec["prompt_tokens"] <= 0: err("prompt_tokens", f"{q} r{r}")
+                for fr, nt in zip(rec["finish_reasons"], rec["completion_tokens"]):
+                    if fr not in ("stop", "length"): err("finish_reasons", f"{q} r{r}: {fr}")
+                    if not isinstance(nt, int) or nt <= 0: err("completion_tokens", f"{q} r{r}: {nt}")
+                    if rec["prompt_tokens"] + nt > 32768: err("completion_tokens", f"{q} r{r}: prompt+completion > 32768")
+                    stats[f"finish_{fr}"] += 1
+                    stats["completion_tokens"] += nt
             stats["no_think_split"] += sum(not x for x in rec["think_split_found"])
             # BM25 query recomputed from the logged expansions (finalize_query_rewrite)
             acc = acc + rec["expansions"] if args["accumulate"] else rec["expansions"]
@@ -148,7 +182,7 @@ if args["write_top_passages"]:
         kk = args["top_passages_k"] or None
         for t in traj:
             q = str(t["query_id"]); exp_ids = [d for d, _ in trec[r][q]][:kk]
-            if q not in tp or not exp_ids: err("top-psgs", f"r{r} {q}: missing"); continue
+            if q not in tp: err("top-psgs", f"r{r} {q}: missing"); continue
             if args["top_passages_format"] == "docids":
                 if tp[q] != exp_ids: err("top-psgs", f"r{r} {q}: docids != .trec")
             elif len(tp[q]) != len(exp_ids) or (tp[q] and tp[q][0] != text_of(exp_ids[0])):
@@ -164,9 +198,9 @@ if a.slurm_log:
             if f"Round {r}: " not in log: err("slurm_log", f"round summary {r} missing")
     print(f"Slurm log: {os.path.getsize(a.slurm_log) / 1e6:.2f} MB")
 
-g = max(stats["generations"], 1)
+g = max(stats["generations"] - stats["generations_without_metadata"], 1)
 print(f"generations {stats['generations']}: finish stop={stats['finish_stop']} length={stats['finish_length']}, "
-      f"without think split={stats['no_think_split']}, mean completion tokens={stats['completion_tokens'] / g:.0f}; "
+      f"without metadata={stats['generations_without_metadata']}, without think split={stats['no_think_split']}, mean completion tokens={stats['completion_tokens'] / g:.0f}; "
       f"filter skipped {stats['skipped']} docs, deepest rank read {stats['max_rank_read']}")
 print(f"trajectory.jsonl: {os.path.getsize(f'{D}/trajectory.jsonl') / 1e6:.1f} MB")
 if errors:
