@@ -15,13 +15,7 @@ Updated 9 December 2026. Qwen3.6 API, seed 0, seven domains. This document cover
 
 R0 plus three expansion rounds, K=5, m=2, temperature 0.7, repeat weight 3, filtering and accumulation enabled, retrieval depth 1000. Binary gold relevance ≥1. Feedback truncation setting max_demo_len=512. Embeddings: reason-embed-qwen3-4b-0928, 2560 dimensions, 11,960 matched domain-scoped document keys, all normalised. These embeddings differ from DL SBERT; absolute similarity scores should not be compared directly across benchmarks.
 
-<!-- retrieval-figure: publication/retrieval_dynamics_combined.png -->
-![Overview of retrieval dynamics](../retrieval_dynamics_comp/figures/main/retrieval_dynamics_combined.png)
-
-*Comparative retrieval dynamics for DL19, DL20 and BRIGHT using Qwen3.6, seed 0. Error bars represent pointwise 95% bootstrap confidence intervals.*
-<!-- /retrieval-figure -->
-
-## 1. Research objective and pipeline
+## 1. Research overview and pipeline
 
 We investigate where iterative ThinkQE retrieval converges: in the raw BM25 rankings, in the feedback supplied to the LLM, or in the generated expansion vocabulary. We also examine relevant-document discovery and whether current convergence signals are associated with the benefit of another iteration.
 
@@ -47,7 +41,147 @@ R0 is retrieval using the original query. For each expansion round t = 1, 2, 3, 
 | 08 - Statistical analysis | Metrics from the preceding stages | Across stages |
 | 09 - Future gains | Current features and next-round outcomes | Across iterations |
 
-## 2. Notation and aggregation
+## 2. Main findings
+
+Approximately 95.8% of net macro nDCG@10 improvement occurs at R1. None of the 66 valid future-gain correlations remains significant after Holm correction.
+
+| Metric | R0 | R1 | R2 | R3 |
+|---|---:|---:|---:|---:|
+| nDCG@10 | .1720 | .3696 | .3780 | .3782 |
+| Top-5 overlap | - | .3826 | .8663 | .9157 |
+| Lexical novelty | - | .8751 | .4398 | .3069 |
+| New gold @1000 | 3.5552 | .9999 | .0631 | .0165 |
+| Distinct-ID similarity @5 | - | .7928 | .8479 | .8503 |
+| Historical feedback repetition | - | - | 0 | .4398 |
+
+Raw ranking overlap rises sharply, reaching 91.57% at depth five and 93.11% at depth ten. Distinct-ID semantic similarity also rises. New documents become rare, while conditional novelty does not consistently decline. Most additional gold discovery occurs at R1 even at depth 1000. Feedback repetition reaches 43.98% at R3 despite enabled filtering. Lexical novelty declines in every domain while accumulated queries grow. Approximately 95.8% of net macro nDCG improvement occurs at R1, but individual queries still improve or deteriorate later. No robust query-level association with future gains is established after correction.
+
+## 3. Main figure
+
+<!-- retrieval-figure: publication/retrieval_dynamics_combined.png -->
+![Overview of retrieval dynamics](../retrieval_dynamics_comp/figures/main/retrieval_dynamics_combined.png)
+
+*Comparative retrieval dynamics for DL19, DL20 and BRIGHT using Qwen3.6, seed 0. Error bars represent pointwise 95% bootstrap confidence intervals.*
+<!-- /retrieval-figure -->
+
+## 4. Detailed results
+
+### Official retrieval effectiveness (08)
+
+| Metric | R0 | R1 | R2 | R3 |
+|---|---|---|---|---|
+| nDCG@10 | .1720 [.1525,.1916] | .3696 [.3450,.3940] | .3780 [.3540,.4025] | .3782 [.3539,.4031] |
+| Overlap @5 | - | .3826 [.3634,.4018] | .8663 [.8554,.8770] | .9157 [.9067,.9245] |
+| Overlap @10 | - | .4159 [.3987,.4331] | .8803 [.8721,.8881] | .9311 [.9245,.9372] |
+| Lexical novelty | - | .8751 [.8712,.8789] | .4398 [.4353,.4444] | .3069 [.3028,.3112] |
+
+**Interpretation.** Most net macro nDCG improvement occurs in the first expansion; later rounds can still help or harm individual queries.
+
+### Future-gain associations (09)
+
+| Outcome | R1→R2 | R2→R3 |
+|---|---:|---:|
+| Mean next nDCG gain | .0084 | .0002 |
+| Positive gain rate | .2247 | .1423 |
+| Negative gain rate | .1507 | .1338 |
+| Unchanged rate | .6246 | .7238 |
+| Next new gold @5 | .0802 | .0396 |
+| Next new gold @1000 | .0631 | .0165 |
+
+| Current round | Feature | Next outcome | Macro rho | Holm p |
+|---|---|---|---:|---:|
+| R1 | Distinct-ID cross similarity | nDCG gain | -.1102 | .1848 |
+| R1 | All-pairs cross similarity | nDCG gain | -.1079 | .2015 |
+| R1 | Overlap | nDCG gain | -.0748 | 1.0000 |
+| R1 | Conditional semantic novelty | nDCG gain | .0835 | 1.0000 |
+| R2 | Distinct-ID cross similarity | nDCG gain | -.0382 | 1.0000 |
+| R2 | Conditional semantic novelty | nDCG gain | .0750 | 1.0000 |
+
+84 correlation records, 66 valid, zero Holm-significant. All valid absolute correlations are below .12. Constant or undefined features are not interpreted as zero correlations.
+
+**Interpretation.** No valid correlation survives Holm correction. Aggregate convergence does not establish reliable query-level prediction.
+
+### Raw ranking similarity (03)
+
+| Metric | R0 | R1 | R2 | R3 |
+|---|---:|---:|---:|---:|
+| Within similarity @5 | .8073 | .8498 | .8516 | .8511 |
+| Cross similarity @5 | - | .8057 | .8736 | .8773 |
+| Distinct-ID cross similarity @5 | - | .7928 | .8479 | .8503 |
+| Gold similarity @5 | .7611 | .8138 | .8152 | .8156 |
+| Overlap @5 | - | .3826 | .8663 | .9157 |
+| Jaccard @5 | - | .2753 | .7927 | .8653 |
+| New documents @5 | 5 | 3.0870 | .5383 | .2782 |
+| Conditional semantic novelty @5 | - | .1469 | .1095 | .1127 |
+| Zero-filled semantic novelty @5 | 0 | .1427 | .0470 | .0276 |
+| Within similarity @10 | .7888 | .8267 | .8281 | .8283 |
+| Cross similarity @10 | - | .7864 | .8410 | .8435 |
+| Distinct-ID cross similarity @10 | - | .7784 | .8258 | .8276 |
+| Overlap @10 | - | .4159 | .8803 | .9311 |
+| Conditional semantic novelty @10 | - | .1399 | .1025 | .0949 |
+| Zero-filled semantic novelty @10 | 0 | .1389 | .0628 | .0272 |
+
+Zero-filled novelty is a separate descriptive metric assigning zero when conditional novelty is undefined. It combines novelty availability and magnitude; it is not the conditional metric.
+
+**Interpretation.** Raw rankings become increasingly similar even when identical-ID comparisons are excluded. New IDs become rare; conditional novelty is not necessarily monotonic.
+
+### Lexical novelty and accumulation (07)
+
+| Metric | R1 | R2 | R3 |
+|---|---:|---:|---:|
+| Expansion words | 1152.6758 | 1228.7549 | 1199.7387 |
+| Unique expansion terms | 408.6110 | 418.0499 | 413.7014 |
+| New expansion terms | 360.4334 | 186.8329 | 129.3565 |
+| Repeated expansion terms | 48.1777 | 231.2171 | 284.3449 |
+| Lexical novelty | .8751 | .4398 | .3069 |
+| Original-query Jaccard | .1136 | .1119 | .1127 |
+| Previous-expansion Jaccard | - | .3783 | .3875 |
+| BM25 query words | 1508.8967 | 3143.3796 | 4751.8976 |
+| BM25 unique terms | 437.7149 | 624.5478 | 753.9044 |
+| BM25 previous-round Jaccard | .1810 | .7031 | .8302 |
+| Removed BM25 terms | 0 | 0 | 0 |
+
+**Interpretation.** Accumulated query length increases while the proportion of new vocabulary decreases. Growing vocabulary history contributes to this pattern; it is not evidence of a causal filter effect.
+
+### Gold-document reachability (04)
+
+| Metric | R0 | R1 | R2 | R3 |
+|---|---:|---:|---:|---:|
+| New gold @5 | .4761 | .6855 | .0802 | .0396 |
+| New gold @10 | .7389 | .8565 | .1106 | .0260 |
+| New gold @100 | 1.8819 | 1.3055 | .0766 | .0426 |
+| New gold @1000 | 3.5552 | .9999 | .0631 | .0165 |
+| Cumulative recall @5 | .1434 | .3351 | .3526 | .3604 |
+| Cumulative recall @10 | .2056 | .4285 | .4490 | .4539 |
+| Cumulative recall @100 | .4295 | .6865 | .7017 | .7096 |
+| Cumulative recall @1000 | .7080 | .8888 | .8987 | .9003 |
+| Current gold @1000 | 3.5552 | 4.5022 | 4.5330 | 4.5250 |
+| Current recall @1000 | .7080 | .8834 | .8858 | .8820 |
+
+**Interpretation.** Most additional judged gold discovery occurs at R1, including at depth 1000. Cumulative recall measures historical coverage, not the quality of a single ranking.
+
+### Feedback filtering and redundancy (05-06)
+
+| Metric | R1 | R2 | R3 |
+|---|---:|---:|---:|
+| Inspected candidates | 5 | 7.3247 | 10.3019 |
+| Rejected candidates | 0 | 2.3247 | 5.3019 |
+| Rejection rate | 0 | .2789 | .5110 |
+| Blacklist size (texts) | 0 | 2.2731 | 5.1956 |
+| Repeated previous-context slots | - | 0 | 1.7386 |
+| Repeated historical-context slots | - | 0 | 2.1991 |
+| New context slots | 5 | 5 | 2.8009 |
+| Historical repetition rate (text) | - | 0 | .4398 |
+| Historical repetition rate (ID) | - | 0 | .4361 |
+| Unique context texts | 4.8645 | 4.8604 | 4.8765 |
+| Within-context duplicate slots | .1355 | .1396 | .1235 |
+| Context has duplicate texts (rate) | .1134 | .1042 | .0960 |
+
+**Interpretation.** Filtering changes feedback selection, not BM25 eligibility. Zero historical repetition at R2 coexists with high raw ranking overlap; repetition returns at R3 because accepted feedback is not fully blacklisted.
+
+## 5. Mathematical definitions and statistical methodology
+
+### Notation and aggregation
 
 | Symbol | Meaning |
 |---|---|
@@ -77,7 +211,7 @@ $$\bar{x}_{macro,t}=\frac{1}{|\mathcal D_t^x|}\sum_{g\in\mathcal D_t^x}\bar{x}_{
 
 Each eligible domain receives equal weight; pooled means instead weight each valid query equally. Tables below report macro means unless stated otherwise.
 
-## 3. Raw ranking similarity (03)
+### Raw ranking similarity (03)
 
 $$s(a,b)=\frac{e_a^\top e_b}{\|e_a\|_2\|e_b\|_2}$$
 
@@ -107,43 +241,7 @@ $$V_{sem}(t)=\frac{1}{|N_t|}\sum_{d\in N_t}(1-\max_{h\in H_{t-1}}s(d,h))$$
 
 Define $P_t^G=\{(a,b):a\in D_t,b\in G,a\ne b\}$. Gold similarity is $\sum_{(a,b)\in P_t^G}s(a,b)/|P_t^G|$ when defined. Precision is $|D_t\cap G|/k$. The number of new documents counts IDs, not text uniqueness.
 
-### Results
-
-| Metric | R0 | R1 | R2 | R3 |
-|---|---:|---:|---:|---:|
-| Within similarity @5 | .8073 | .8498 | .8516 | .8511 |
-| Cross similarity @5 | - | .8057 | .8736 | .8773 |
-| Distinct-ID cross similarity @5 | - | .7928 | .8479 | .8503 |
-| Gold similarity @5 | .7611 | .8138 | .8152 | .8156 |
-| Overlap @5 | - | .3826 | .8663 | .9157 |
-| Jaccard @5 | - | .2753 | .7927 | .8653 |
-| New documents @5 | 5 | 3.0870 | .5383 | .2782 |
-| Conditional semantic novelty @5 | - | .1469 | .1095 | .1127 |
-| Zero-filled semantic novelty @5 | 0 | .1427 | .0470 | .0276 |
-| Within similarity @10 | .7888 | .8267 | .8281 | .8283 |
-| Cross similarity @10 | - | .7864 | .8410 | .8435 |
-| Distinct-ID cross similarity @10 | - | .7784 | .8258 | .8276 |
-| Overlap @10 | - | .4159 | .8803 | .9311 |
-| Conditional semantic novelty @10 | - | .1399 | .1025 | .0949 |
-| Zero-filled semantic novelty @10 | 0 | .1389 | .0628 | .0272 |
-
-Zero-filled novelty is a separate descriptive metric assigning zero when conditional novelty is undefined. It combines novelty availability and magnitude; it is not the conditional metric.
-
-**Interpretation.** Raw rankings become increasingly similar even when identical-ID comparisons are excluded. New IDs become rare; conditional novelty is not necessarily monotonic.
-
-<!-- retrieval-figure: supplementary/01_semantic_similarity.png -->
-![Semantic similarity](../retrieval_dynamics_comp/figures/supplementary/01_semantic_similarity.png)
-
-*Within-round, cross-round and distinct-ID cosine similarity. DL and BRIGHT are displayed separately because their document embeddings use different models.*
-<!-- /retrieval-figure -->
-
-<!-- retrieval-figure: supplementary/02_retrieval_convergence.png -->
-![Retrieval convergence](../retrieval_dynamics_comp/figures/supplementary/02_retrieval_convergence.png)
-
-*Top-5 document overlap, new documents relative to the preceding round, and conditional semantic novelty. Semantic novelty excludes queries without new documents; valid sample sizes vary across rounds.*
-<!-- /retrieval-figure -->
-
-## 4. Gold-document reachability (04)
+### Gold-document reachability (04)
 
 Let $A_t=D_t\cap G$ and $B_t=\bigcup_{j=0}^t A_j$, with empty initial history.
 
@@ -162,38 +260,7 @@ Let $A_t=D_t\cap G$ and $B_t=\bigcup_{j=0}^t A_j$, with empty initial history.
 
 Recall is undefined when G is empty. Current = new + retained + recovered; previous current = retained + lost; cumulative increases by new gold. Cumulative recall is monotonic by construction. Cutoffs: 5, 10, 100, 1000.
 
-
-
-### Results
-
-| Metric | R0 | R1 | R2 | R3 |
-|---|---:|---:|---:|---:|
-| New gold @5 | .4761 | .6855 | .0802 | .0396 |
-| New gold @10 | .7389 | .8565 | .1106 | .0260 |
-| New gold @100 | 1.8819 | 1.3055 | .0766 | .0426 |
-| New gold @1000 | 3.5552 | .9999 | .0631 | .0165 |
-| Cumulative recall @5 | .1434 | .3351 | .3526 | .3604 |
-| Cumulative recall @10 | .2056 | .4285 | .4490 | .4539 |
-| Cumulative recall @100 | .4295 | .6865 | .7017 | .7096 |
-| Cumulative recall @1000 | .7080 | .8888 | .8987 | .9003 |
-| Current gold @1000 | 3.5552 | 4.5022 | 4.5330 | 4.5250 |
-| Current recall @1000 | .7080 | .8834 | .8858 | .8820 |
-
-**Interpretation.** Most additional judged gold discovery occurs at R1, including at depth 1000. Cumulative recall measures historical coverage, not the quality of a single ranking.
-
-<!-- retrieval-figure: supplementary/03_gold_reachability.png -->
-![Gold-document reachability](../retrieval_dynamics_comp/figures/supplementary/03_gold_reachability.png)
-
-*Current and cumulative recall at retrieval depths 5, 10, 100 and 1000.*
-<!-- /retrieval-figure -->
-
-<!-- retrieval-figure: supplementary/04_gold_document_discovery.png -->
-![Gold-document discovery](../retrieval_dynamics_comp/figures/supplementary/04_gold_document_discovery.png)
-
-*Mean newly discovered relevant documents across expansion rounds. DL uses relevance grades >= 2 for gold-document identification; BRIGHT uses binary relevance.*
-<!-- /retrieval-figure -->
-
-## 5. Feedback filtering and redundancy (05–06)
+### Feedback filtering and redundancy (05-06)
 
 For expansion t, scan raw ranking R(t−1) in order. Reject a candidate if its exact passage text is already blacklisted, or if it occurs in raw top-K ranking R(t−2); in the latter case add it to the persistent blacklist. Stop when K passages are accepted or candidates are exhausted. At t=1 the history and blacklist are empty. With filtering disabled, select the raw top K directly.
 
@@ -210,32 +277,7 @@ Here the sum counts slots, including repeated text occurrences. New context slot
 
 Let $J_b$ count rejections of already blacklisted texts and $J_a$ count new blacklist additions. Then $J=J_b+J_a$, $I=L+J$. Blacklist size is the number of distinct texts in the persistent blacklist after selection. Raw top-K history overlap counts shared candidates in consecutive raw top-K lists used for selection, not accepted feedback. With $U_{t-1}$ the earlier feedback-text set, new context slots are $L-\sum_{f\in F_t}\mathbf{1}[f\in U_{t-1}]$.
 
-### Results
-
-| Metric | R1 | R2 | R3 |
-|---|---:|---:|---:|
-| Inspected candidates | 5 | 7.3247 | 10.3019 |
-| Rejected candidates | 0 | 2.3247 | 5.3019 |
-| Rejection rate | 0 | .2789 | .5110 |
-| Blacklist size (texts) | 0 | 2.2731 | 5.1956 |
-| Repeated previous-context slots | - | 0 | 1.7386 |
-| Repeated historical-context slots | - | 0 | 2.1991 |
-| New context slots | 5 | 5 | 2.8009 |
-| Historical repetition rate (text) | - | 0 | .4398 |
-| Historical repetition rate (ID) | - | 0 | .4361 |
-| Unique context texts | 4.8645 | 4.8604 | 4.8765 |
-| Within-context duplicate slots | .1355 | .1396 | .1235 |
-| Context has duplicate texts (rate) | .1134 | .1042 | .0960 |
-
-**Interpretation.** Filtering changes feedback selection, not BM25 eligibility. Zero historical repetition at R2 coexists with high raw ranking overlap; repetition returns at R3 because accepted feedback is not fully blacklisted.
-
-<!-- retrieval-figure: supplementary/05_context_redundancy.png -->
-![Feedback filtering and redundancy](../retrieval_dynamics_comp/figures/supplementary/05_context_redundancy.png)
-
-*Historical feedback repetition, rejection rates, inspection depth, new feedback passage slots, blacklist size and within-context duplicate rates. The duplicate-rate panel is available for BRIGHT only.*
-<!-- /retrieval-figure -->
-
-## 6. Lexical novelty and accumulation (07)
+### Lexical novelty and accumulation (07)
 
 Let $E_t$ be the set of lowercased regex word tokens in the two parsed expansions at round t. Let $W_{t-1}$ contain original-query terms and all earlier expansion terms.
 
@@ -262,31 +304,7 @@ Let $T(z)$ be the ordered regex word-token list of text $z$, $O$ the original-qu
 
 Here $J(A,B)=|A\cap B|/|A\cup B|$. Previous-expansion Jaccard is undefined at R1.
 
-### Results
-
-| Metric | R1 | R2 | R3 |
-|---|---:|---:|---:|
-| Expansion words | 1152.6758 | 1228.7549 | 1199.7387 |
-| Unique expansion terms | 408.6110 | 418.0499 | 413.7014 |
-| New expansion terms | 360.4334 | 186.8329 | 129.3565 |
-| Repeated expansion terms | 48.1777 | 231.2171 | 284.3449 |
-| Lexical novelty | .8751 | .4398 | .3069 |
-| Original-query Jaccard | .1136 | .1119 | .1127 |
-| Previous-expansion Jaccard | - | .3783 | .3875 |
-| BM25 query words | 1508.8967 | 3143.3796 | 4751.8976 |
-| BM25 unique terms | 437.7149 | 624.5478 | 753.9044 |
-| BM25 previous-round Jaccard | .1810 | .7031 | .8302 |
-| Removed BM25 terms | 0 | 0 | 0 |
-
-**Interpretation.** Accumulated query length increases while the proportion of new vocabulary decreases. Growing vocabulary history contributes to this pattern; it is not evidence of a causal filter effect.
-
-<!-- retrieval-figure: supplementary/06_query_expansion.png -->
-![Lexical novelty and query accumulation](../retrieval_dynamics_comp/figures/supplementary/06_query_expansion.png)
-
-*Lexical novelty, new and repeated expansion terms, accumulated query length, vocabulary size and BM25 query Jaccard similarity. Word counts use lexical tokenisation rather than the Lucene analyser.*
-<!-- /retrieval-figure -->
-
-## 7. Official retrieval effectiveness (08)
+### Official retrieval effectiveness (08)
 
 $$DCG@k=\sum_{i=1}^{k}\frac{rel_i}{\log_2(i+1)},\qquad nDCG@k=DCG@k/IDCG@k$$
 
@@ -296,54 +314,59 @@ $$\Delta_t=nDCG@10(t+1)-nDCG@10(t)$$
 
 Future outcomes also include next-round newly discovered gold counts at k=5 and 1000. Features from R1 and R2 are paired only with their next-round outcomes. Spearman correlation is Pearson correlation of average ranks, undefined for constant variables or insufficient valid observations. Fourteen features cover semantic similarity, overlap, new documents, feedback redundancy and lexical/accumulation measures.
 
+### Statistical methodology and future gains (08-09)
+
+Use query-level observations, pointwise 95% percentile bootstrap intervals (10,000 resamples), paired two-sided sign-flip permutation tests (10,000 resamples), and Holm correction within configured analysis families. For paired differences $\delta_q=x_{q,b}-x_{q,a}$, Cohen's paired effect size is $d_z=\bar\delta/s_\delta$. Sign flipping assumes exchangeability under sign reversal. Missing or undefined values are excluded using available observations or complete pairs. Confidence intervals are not simultaneous intervals. Future-gain correlations are exploratory, not held-out predictions. A non-significant result is not proof of no effect.
 
 
-### Results
+#### BRIGHT aggregation
 
-| Metric | R0 | R1 | R2 | R3 |
-|---|---|---|---|---|
-| nDCG@10 | .1720 [.1525,.1916] | .3696 [.3450,.3940] | .3780 [.3540,.4025] | .3782 [.3539,.4031] |
-| Overlap @5 | - | .3826 [.3634,.4018] | .8663 [.8554,.8770] | .9157 [.9067,.9245] |
-| Overlap @10 | - | .4159 [.3987,.4331] | .8803 [.8721,.8881] | .9311 [.9245,.9372] |
-| Lexical novelty | - | .8751 [.8712,.8789] | .4398 [.4353,.4444] | .3069 [.3028,.3112] |
 
-**Interpretation.** Most net macro nDCG improvement occurs in the first expansion; later rounds can still help or harm individual queries.
+Primary results are equal-domain macro averages: for metric x, average valid queries within each domain, then average the valid domain means with equal weights. Pooled query averages are secondary. Bootstrap resamples queries within domains; paired tests preserve domain weights. Pooled standard deviations and Cohen's dz are not macro effect sizes. Correlations are calculated within each eligible domain (at least five valid queries, nonconstant variables), then averaged equally across eligible domains. Permutations shuffle outcomes within domains; Holm correction covers all valid macro correlations. Bootstrap replicates require all included domains to be defined.
+
+## 6. Supplementary figures
+
+<!-- retrieval-figure: supplementary/01_semantic_similarity.png -->
+![Semantic similarity](../retrieval_dynamics_comp/figures/supplementary/01_semantic_similarity.png)
+
+*Within-round, cross-round and distinct-ID cosine similarity. DL and BRIGHT are displayed separately because their document embeddings use different models.*
+<!-- /retrieval-figure -->
+
+<!-- retrieval-figure: supplementary/02_retrieval_convergence.png -->
+![Retrieval convergence](../retrieval_dynamics_comp/figures/supplementary/02_retrieval_convergence.png)
+
+*Top-5 document overlap, new documents relative to the preceding round, and conditional semantic novelty. Semantic novelty excludes queries without new documents; valid sample sizes vary across rounds.*
+<!-- /retrieval-figure -->
+
+<!-- retrieval-figure: supplementary/03_gold_reachability.png -->
+![Gold-document reachability](../retrieval_dynamics_comp/figures/supplementary/03_gold_reachability.png)
+
+*Current and cumulative recall at retrieval depths 5, 10, 100 and 1000.*
+<!-- /retrieval-figure -->
+
+<!-- retrieval-figure: supplementary/04_gold_document_discovery.png -->
+![Gold-document discovery](../retrieval_dynamics_comp/figures/supplementary/04_gold_document_discovery.png)
+
+*Mean newly discovered relevant documents across expansion rounds. DL uses relevance grades >= 2 for gold-document identification; BRIGHT uses binary relevance.*
+<!-- /retrieval-figure -->
+
+<!-- retrieval-figure: supplementary/05_context_redundancy.png -->
+![Feedback filtering and redundancy](../retrieval_dynamics_comp/figures/supplementary/05_context_redundancy.png)
+
+*Historical feedback repetition, rejection rates, inspection depth, new feedback passage slots, blacklist size and within-context duplicate rates. The duplicate-rate panel is available for BRIGHT only.*
+<!-- /retrieval-figure -->
+
+<!-- retrieval-figure: supplementary/06_query_expansion.png -->
+![Lexical novelty and query accumulation](../retrieval_dynamics_comp/figures/supplementary/06_query_expansion.png)
+
+*Lexical novelty, new and repeated expansion terms, accumulated query length, vocabulary size and BM25 query Jaccard similarity. Word counts use lexical tokenisation rather than the Lucene analyser.*
+<!-- /retrieval-figure -->
 
 <!-- retrieval-figure: supplementary/07_retrieval_performance.png -->
 ![Official retrieval effectiveness](../retrieval_dynamics_comp/figures/supplementary/07_retrieval_performance.png)
 
 *Official trec_eval nDCG@5 and nDCG@10 across retrieval rounds.*
 <!-- /retrieval-figure -->
-
-## 8. Statistical methodology and future gains (08–09)
-
-Use query-level observations, pointwise 95% percentile bootstrap intervals (10,000 resamples), paired two-sided sign-flip permutation tests (10,000 resamples), and Holm correction within configured analysis families. For paired differences $\delta_q=x_{q,b}-x_{q,a}$, Cohen's paired effect size is $d_z=\bar\delta/s_\delta$. Sign flipping assumes exchangeability under sign reversal. Missing or undefined values are excluded using available observations or complete pairs. Confidence intervals are not simultaneous intervals. Future-gain correlations are exploratory, not held-out predictions. A non-significant result is not proof of no effect.
-
-### BRIGHT aggregation
-
-Primary results are equal-domain macro averages: for metric x, average valid queries within each domain, then average the valid domain means with equal weights. Pooled query averages are secondary. Bootstrap resamples queries within domains; paired tests preserve domain weights. Pooled standard deviations and Cohen's dz are not macro effect sizes. Correlations are calculated within each eligible domain (at least five valid queries, nonconstant variables), then averaged equally across eligible domains. Permutations shuffle outcomes within domains; Holm correction covers all valid macro correlations. Bootstrap replicates require all included domains to be defined.
-
-| Outcome | R1→R2 | R2→R3 |
-|---|---:|---:|
-| Mean next nDCG gain | .0084 | .0002 |
-| Positive gain rate | .2247 | .1423 |
-| Negative gain rate | .1507 | .1338 |
-| Unchanged rate | .6246 | .7238 |
-| Next new gold @5 | .0802 | .0396 |
-| Next new gold @1000 | .0631 | .0165 |
-
-| Current round | Feature | Next outcome | Macro rho | Holm p |
-|---|---|---|---:|---:|
-| R1 | Distinct-ID cross similarity | nDCG gain | -.1102 | .1848 |
-| R1 | All-pairs cross similarity | nDCG gain | -.1079 | .2015 |
-| R1 | Overlap | nDCG gain | -.0748 | 1.0000 |
-| R1 | Conditional semantic novelty | nDCG gain | .0835 | 1.0000 |
-| R2 | Distinct-ID cross similarity | nDCG gain | -.0382 | 1.0000 |
-| R2 | Conditional semantic novelty | nDCG gain | .0750 | 1.0000 |
-
-84 correlation records, 66 valid, zero Holm-significant. All valid absolute correlations are below .12. Constant or undefined features are not interpreted as zero correlations.
-
-**Interpretation.** No valid correlation survives Holm correction. Aggregate convergence does not establish reliable query-level prediction.
 
 <!-- retrieval-figure: supplementary/08_future_ndcg_gain.png -->
 ![Convergence and future nDCG gain](../retrieval_dynamics_comp/figures/supplementary/08_future_ndcg_gain.png)
@@ -363,11 +386,7 @@ Primary results are equal-domain macro averages: for metric x, average valid que
 *Spearman associations with newly discovered relevant documents at retrieval depth 1000. Across the respective statistical testing families, none of the 196 valid correlations remained significant after Holm correction. Undefined correlations are omitted.*
 <!-- /retrieval-figure -->
 
-## 9. Main findings
-
-Raw ranking overlap rises sharply, reaching 91.57% at depth five and 93.11% at depth ten. Distinct-ID semantic similarity also rises. New documents become rare, while conditional novelty does not consistently decline. Most additional gold discovery occurs at R1 even at depth 1000. Feedback repetition reaches 43.98% at R3 despite enabled filtering. Lexical novelty declines in every domain while accumulated queries grow. Approximately 95.8% of net macro nDCG improvement occurs at R1, but individual queries still improve or deteriorate later. No robust query-level association with future gains is established after correction.
-
-## 10. Validation and reproducibility
+## 7. Validation and reproducibility
 
 - 749 queries, 2,996 retrieval query-rounds, 2,247 feedback events, 4,494 individual expansions.
 - All 112 initial metric checks and 28 official nDCG validation checks passed. Official Java trec_eval replaces the earlier manual calculation; score ties were a possible contributor to the discrepancy.
@@ -390,7 +409,7 @@ Root: `/scratch-shared/scur0915/retrieval_analysis_bright/bright_Qwen3.6_standar
 
 Raw runs: `/scratch-shared/scur0920/thinkqe/outputs`. Corpus: xlangai/BRIGHT documents revision `8c3fa985016abc6b0e914d82dd01950e0669c0b7`. Embedding index: castorini/prebuilt-indexes-bright, revision `3d6370ba43a5f5b805eb8f544e1cf43ce472d702`. Filter source audit commit `c0c5df7694bc436d95e645708d13bdb18594ad6c`; original run was dirty. The BRIGHT 09 script imports feature lists and Holm implementation from sibling DL 09 script. Preserve that dependency. Consult output config.json for exact source paths, and retain full CSVs for domain-specific results and intervals.
 
-## Limitations and future work
+## 8. Limitations and future work
 
 The analysis focuses on Qwen3.6 with a single API seed, with filtering and accumulation enabled. Further experiments across models and seeds are needed to assess generalisability. API seed settings do not guarantee deterministic generation. Differences across BRIGHT domains may affect retrieval behaviour and the interpretation of aggregate findings.
 
