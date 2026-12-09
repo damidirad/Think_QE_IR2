@@ -1,4 +1,4 @@
-# ThinkQE retrieval dynamics — BRIGHT
+# ThinkQE retrieval dynamics: BRIGHT
 
 Updated 9 December 2026. Qwen3.6 API, seed 0, seven domains. This document covers the latest completed BRIGHT analysis independently of DL19/DL20.
 
@@ -25,26 +25,27 @@ R0 plus three expansion rounds, K=5, m=2, temperature 0.7, repeat weight 3, filt
 
 We investigate where iterative ThinkQE retrieval converges: in the raw BM25 rankings, in the feedback supplied to the LLM, or in the generated expansion vocabulary. We also examine relevant-document discovery and whether current convergence signals are associated with the benefit of another iteration.
 
-```mermaid
-flowchart TD
-    A[Raw BM25 ranking R0] --> B[Select feedback passages]
-    B --> C[Generate two query expansions]
-    C --> D[Accumulate query terms]
-    D --> E[Raw BM25 ranking Rt]
-    E --> B
-```
+| Step | Operation |
+|---|---|
+| 1 | Retrieve the initial BM25 ranking (R0). |
+| 2 | Select five feedback passages using the redundancy filter. |
+| 3 | Generate two query expansions with Qwen3.6. |
+| 4 | Accumulate the expansions in the retrieval query. |
+| 5 | Retrieve the updated BM25 ranking (Rt). |
+
+Steps 2-5 are repeated for three interaction rounds (R1-R3).
 
 R0 is retrieval using the original query. For each expansion round t = 1, 2, 3, the filter selects feedback from ranking R(t−1), the LLM generates expansions, and BM25 retrieves ranking Rt. The filter changes the LLM input, not the set of documents BM25 is allowed to retrieve.
 
 | Script | Object analysed | Stage |
 |---|---|---|
-| 03 — Semantic similarity | Raw BM25 rankings | After retrieval |
-| 04 — Gold-document reachability | Raw BM25 rankings | After retrieval |
-| 05 — Document redundancy | Candidate rankings and accepted feedback | Before expansion |
-| 06 — Filtering validation | Recorded feedback selection decisions | Before expansion |
-| 07 — Query expansion | Parsed expansions and accumulated queries | After generation |
-| 08 — Statistical analysis | Metrics from the preceding stages | Across stages |
-| 09 — Future gains | Current features and next-round outcomes | Across iterations |
+| 03 - Semantic similarity | Raw BM25 rankings | After retrieval |
+| 04 - Gold-document reachability | Raw BM25 rankings | After retrieval |
+| 05 - Document redundancy | Candidate rankings and accepted feedback | Before expansion |
+| 06 - Filtering validation | Recorded feedback selection decisions | Before expansion |
+| 07 - Query expansion | Parsed expansions and accumulated queries | After generation |
+| 08 - Statistical analysis | Metrics from the preceding stages | Across stages |
+| 09 - Future gains | Current features and next-round outcomes | Across iterations |
 
 ## 2. Notation and aggregation
 
@@ -82,7 +83,7 @@ $$s(a,b)=\frac{e_a^\top e_b}{\|e_a\|_2\|e_b\|_2}$$
 
 Embeddings are L2-normalised, so cosine similarity is a dot product.
 
-$$S_{within}(t)=\frac{2}{k(k-1)}\sum_{i<j}s(d_i,d_j)$$
+$$S_{within}(t)=\frac{2}{k(k-1)}\sum_{i\lt j}s(d_i,d_j)$$
 
 `within_similarity` averages unordered pairs within the same ranking, excluding self-comparisons.
 
@@ -111,19 +112,19 @@ Define $P_t^G=\{(a,b):a\in D_t,b\in G,a\ne b\}$. Gold similarity is $\sum_{(a,b)
 | Metric | R0 | R1 | R2 | R3 |
 |---|---:|---:|---:|---:|
 | Within similarity @5 | .8073 | .8498 | .8516 | .8511 |
-| Cross similarity @5 | — | .8057 | .8736 | .8773 |
-| Distinct-ID cross similarity @5 | — | .7928 | .8479 | .8503 |
+| Cross similarity @5 | - | .8057 | .8736 | .8773 |
+| Distinct-ID cross similarity @5 | - | .7928 | .8479 | .8503 |
 | Gold similarity @5 | .7611 | .8138 | .8152 | .8156 |
-| Overlap @5 | — | .3826 | .8663 | .9157 |
-| Jaccard @5 | — | .2753 | .7927 | .8653 |
+| Overlap @5 | - | .3826 | .8663 | .9157 |
+| Jaccard @5 | - | .2753 | .7927 | .8653 |
 | New documents @5 | 5 | 3.0870 | .5383 | .2782 |
-| Conditional semantic novelty @5 | — | .1469 | .1095 | .1127 |
+| Conditional semantic novelty @5 | - | .1469 | .1095 | .1127 |
 | Zero-filled semantic novelty @5 | 0 | .1427 | .0470 | .0276 |
 | Within similarity @10 | .7888 | .8267 | .8281 | .8283 |
-| Cross similarity @10 | — | .7864 | .8410 | .8435 |
-| Distinct-ID cross similarity @10 | — | .7784 | .8258 | .8276 |
-| Overlap @10 | — | .4159 | .8803 | .9311 |
-| Conditional semantic novelty @10 | — | .1399 | .1025 | .0949 |
+| Cross similarity @10 | - | .7864 | .8410 | .8435 |
+| Distinct-ID cross similarity @10 | - | .7784 | .8258 | .8276 |
+| Overlap @10 | - | .4159 | .8803 | .9311 |
+| Conditional semantic novelty @10 | - | .1399 | .1025 | .0949 |
 | Zero-filled semantic novelty @10 | 0 | .1389 | .0628 | .0272 |
 
 Zero-filled novelty is a separate descriptive metric assigning zero when conditional novelty is undefined. It combines novelty availability and magnitude; it is not the conditional metric.
@@ -217,11 +218,11 @@ Let $J_b$ count rejections of already blacklisted texts and $J_a$ count new blac
 | Rejected candidates | 0 | 2.3247 | 5.3019 |
 | Rejection rate | 0 | .2789 | .5110 |
 | Blacklist size (texts) | 0 | 2.2731 | 5.1956 |
-| Repeated previous-context slots | — | 0 | 1.7386 |
-| Repeated historical-context slots | — | 0 | 2.1991 |
+| Repeated previous-context slots | - | 0 | 1.7386 |
+| Repeated historical-context slots | - | 0 | 2.1991 |
 | New context slots | 5 | 5 | 2.8009 |
-| Historical repetition rate (text) | — | 0 | .4398 |
-| Historical repetition rate (ID) | — | 0 | .4361 |
+| Historical repetition rate (text) | - | 0 | .4398 |
+| Historical repetition rate (ID) | - | 0 | .4361 |
 | Unique context texts | 4.8645 | 4.8604 | 4.8765 |
 | Within-context duplicate slots | .1355 | .1396 | .1235 |
 | Context has duplicate texts (rate) | .1134 | .1042 | .0960 |
@@ -240,9 +241,9 @@ Let $E_t$ be the set of lowercased regex word tokens in the two parsed expansion
 
 $$V_{lex}(t)=\frac{|E_t\setminus W_{t-1}|}{|E_t|}$$
 
-New terms are the numerator; repeated terms are $|E_t\cap W_{t-1}|$. Jaccard comparisons use the original query or immediately previous expansion vocabulary. Accumulated BM25 query word count counts repeated tokens as well as unique terms; new/removed BM25 terms are set differences between consecutive queries. These are regex words, not Lucene analyser terms or LLM tokens. This is not Alex's IDF-weighted lexical-gain metric.
+New terms are the numerator; repeated terms are $|E_t\cap W_{t-1}|$. Jaccard comparisons use the original query or immediately previous expansion vocabulary. Accumulated BM25 query word count counts repeated tokens as well as unique terms; new/removed BM25 terms are set differences between consecutive queries. These are regex words, not Lucene analyser terms or LLM tokens. This metric uses unweighted vocabulary counts.
 
-Let $T(z)$ be the ordered regex word-token list of text $z$, $O$ the original-query vocabulary, $z_{t,j}$ expansion $j$, and $b_t$ the recorded BM25 query. Define $B_t^{lex}=\operatorname{set}(T(b_t))$ (distinct from the gold history $B_t$).
+Let $T(z)$ be the ordered regex word-token list of text $z$, $O$ the original-query vocabulary, $z_{t,j}$ expansion $j$, and $b_t$ the recorded BM25 query. Define $B_t^{lex}=\mathrm{set}(T(b_t))$ (distinct from the gold history $B_t$).
 
 | Metric | Per-query formula | Meaning |
 |---|---|---|
@@ -271,7 +272,7 @@ Here $J(A,B)=|A\cap B|/|A\cup B|$. Previous-expansion Jaccard is undefined at R1
 | Repeated expansion terms | 48.1777 | 231.2171 | 284.3449 |
 | Lexical novelty | .8751 | .4398 | .3069 |
 | Original-query Jaccard | .1136 | .1119 | .1127 |
-| Previous-expansion Jaccard | — | .3783 | .3875 |
+| Previous-expansion Jaccard | - | .3783 | .3875 |
 | BM25 query words | 1508.8967 | 3143.3796 | 4751.8976 |
 | BM25 unique terms | 437.7149 | 624.5478 | 753.9044 |
 | BM25 previous-round Jaccard | .1810 | .7031 | .8302 |
@@ -302,9 +303,9 @@ Future outcomes also include next-round newly discovered gold counts at k=5 and 
 | Metric | R0 | R1 | R2 | R3 |
 |---|---|---|---|---|
 | nDCG@10 | .1720 [.1525,.1916] | .3696 [.3450,.3940] | .3780 [.3540,.4025] | .3782 [.3539,.4031] |
-| Overlap @5 | — | .3826 [.3634,.4018] | .8663 [.8554,.8770] | .9157 [.9067,.9245] |
-| Overlap @10 | — | .4159 [.3987,.4331] | .8803 [.8721,.8881] | .9311 [.9245,.9372] |
-| Lexical novelty | — | .8751 [.8712,.8789] | .4398 [.4353,.4444] | .3069 [.3028,.3112] |
+| Overlap @5 | - | .3826 [.3634,.4018] | .8663 [.8554,.8770] | .9157 [.9067,.9245] |
+| Overlap @10 | - | .4159 [.3987,.4331] | .8803 [.8721,.8881] | .9311 [.9245,.9372] |
+| Lexical novelty | - | .8751 [.8712,.8789] | .4398 [.4353,.4444] | .3069 [.3028,.3112] |
 
 **Interpretation.** Most net macro nDCG improvement occurs in the first expansion; later rounds can still help or harm individual queries.
 
@@ -387,12 +388,14 @@ Root: `/scratch-shared/scur0915/retrieval_analysis_bright/bright_Qwen3.6_standar
 | Statistics | `statistical_analysis/20261208_184829_475732` |
 | Future gains | `convergence_future_gains/20261209_143716_384821` |
 
-Raw runs: `/scratch-shared/scur0920/thinkqe/outputs`. Corpus: xlangai/BRIGHT documents revision `8c3fa985016abc6b0e914d82dd01950e0669c0b7`. Embedding index: castorini/prebuilt-indexes-bright, revision `3d6370ba43a5f5b805eb8f544e1cf43ce472d702`. Filter source audit commit `c0c5df7694bc436d95e645708d13bdb18594ad6c`; original run was dirty. The BRIGHT 09 script imports feature lists and Holm implementation from sibling DL 09 script. Preserve that dependency. Consult output config.json for exact source paths, and retain full CSVs for domain-specific results and intervals. No BRIGHT threshold replay is included here, avoiding duplication of Alex's analysis.
+Raw runs: `/scratch-shared/scur0920/thinkqe/outputs`. Corpus: xlangai/BRIGHT documents revision `8c3fa985016abc6b0e914d82dd01950e0669c0b7`. Embedding index: castorini/prebuilt-indexes-bright, revision `3d6370ba43a5f5b805eb8f544e1cf43ce472d702`. Filter source audit commit `c0c5df7694bc436d95e645708d13bdb18594ad6c`; original run was dirty. The BRIGHT 09 script imports feature lists and Holm implementation from sibling DL 09 script. Preserve that dependency. Consult output config.json for exact source paths, and retain full CSVs for domain-specific results and intervals.
 
-## Limitations and next experiment
+## Limitations and future work
 
-These are observational filter-enabled, accumulation-enabled trajectories from one API seed. They do not isolate filtering or accumulation effects, quantify between-seed uncertainty, or establish that a stopping policy generalises. Embedding similarity is representation-dependent and not equivalent to factual diversity or relevance. Gold discovery is limited to judged documents. Growing vocabulary history can contribute to decreasing lexical novelty. API seed settings do not guarantee deterministic generation.
+The analysis focuses on Qwen3.6 with a single API seed, with filtering and accumulation enabled. Further experiments across models and seeds are needed to assess generalisability. API seed settings do not guarantee deterministic generation. Differences across BRIGHT domains may affect retrieval behaviour and the interpretation of aggregate findings.
 
-Next: compare filter ON versus OFF with the same model/backend, seed, datasets, three rounds, K=5, m=2, accumulation ON, and other settings fixed. First check existing group ablation artifacts. Compare actual feedback repetition and semantic diversity, then raw ranking overlap, distinct-ID similarity, gold discovery and official nDCG. A fixed-ranking counterfactual (actual filtered feedback versus raw top five) can measure immediate selection differences without inference, but cannot measure downstream effects. A full historical-feedback filter is a separate proposed extension. These experiments may help interpret Alex's adaptive stopping signals; they are not completed findings.
+Semantic similarity depends on the embedding representation and does not directly measure factual diversity or relevance. Relevant-document discovery is limited to available relevance judgments. The growing vocabulary history may also contribute to decreasing lexical novelty.
 
-Figures will be regenerated from final CSVs later. No old figures or unverified stopping thresholds are included here.
+The observed retrieval dynamics do not establish causal effects of filtering or accumulation. Controlled ablation experiments could help isolate these effects and investigate alternative feedback selection strategies.
+
+Further analysis could investigate how retrieval behaviour varies across query difficulty levels, models and datasets.

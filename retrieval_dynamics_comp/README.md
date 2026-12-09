@@ -1,4 +1,4 @@
-# ThinkQE retrieval dynamics — TREC DL19 and DL20
+# ThinkQE retrieval dynamics: TREC DL19 and DL20
 
 Updated 9 December 2026. Final Qwen3.6 API analysis, seed 0. This document excludes earlier Qwen3.8 experiments and superseded exponential-gain nDCG results.
 
@@ -26,26 +26,27 @@ Updated 9 December 2026. Final Qwen3.6 API analysis, seed 0. This document exclu
 
 We investigate where iterative ThinkQE retrieval converges: in the raw BM25 rankings, in the feedback supplied to the LLM, or in the generated expansion vocabulary. We also examine relevant-document discovery and whether current convergence signals are associated with the benefit of another iteration.
 
-```mermaid
-flowchart TD
-    A[Raw BM25 ranking R0] --> B[Select feedback passages]
-    B --> C[Generate two query expansions]
-    C --> D[Accumulate query terms]
-    D --> E[Raw BM25 ranking Rt]
-    E --> B
-```
+| Step | Operation |
+|---|---|
+| 1 | Retrieve the initial BM25 ranking (R0). |
+| 2 | Select five feedback passages using the redundancy filter. |
+| 3 | Generate two query expansions with Qwen3.6. |
+| 4 | Accumulate the expansions in the retrieval query. |
+| 5 | Retrieve the updated BM25 ranking (Rt). |
+
+Steps 2-5 are repeated for three interaction rounds (R1-R3).
 
 R0 is retrieval using the original query. For each expansion round t = 1, 2, 3, the filter selects feedback from ranking R(t−1), the LLM generates expansions, and BM25 retrieves ranking Rt. The filter changes the LLM input, not the set of documents BM25 is allowed to retrieve.
 
 | Script | Object analysed | Stage |
 |---|---|---|
-| 03 — Semantic similarity | Raw BM25 rankings | After retrieval |
-| 04 — Gold-document reachability | Raw BM25 rankings | After retrieval |
-| 05 — Document redundancy | Candidate rankings and accepted feedback | Before expansion |
-| 06 — Filtering validation | Recorded feedback selection decisions | Before expansion |
-| 07 — Query expansion | Parsed expansions and accumulated queries | After generation |
-| 08 — Statistical analysis | Metrics from the preceding stages | Across stages |
-| 09 — Future gains | Current features and next-round outcomes | Across iterations |
+| 03 - Semantic similarity | Raw BM25 rankings | After retrieval |
+| 04 - Gold-document reachability | Raw BM25 rankings | After retrieval |
+| 05 - Document redundancy | Candidate rankings and accepted feedback | Before expansion |
+| 06 - Filtering validation | Recorded feedback selection decisions | Before expansion |
+| 07 - Query expansion | Parsed expansions and accumulated queries | After generation |
+| 08 - Statistical analysis | Metrics from the preceding stages | Across stages |
+| 09 - Future gains | Current features and next-round outcomes | Across iterations |
 
 ## 2. Notation and aggregation
 
@@ -79,7 +80,7 @@ $$s(a,b)=\frac{e_a^\top e_b}{\|e_a\|_2\|e_b\|_2}$$
 
 Embeddings are L2-normalised, so cosine similarity is a dot product.
 
-$$S_{within}(t)=\frac{2}{k(k-1)}\sum_{i<j}s(d_i,d_j)$$
+$$S_{within}(t)=\frac{2}{k(k-1)}\sum_{i\lt j}s(d_i,d_j)$$
 
 `within_similarity` averages unordered pairs within the same ranking, excluding self-comparisons.
 
@@ -107,25 +108,25 @@ Define $P_t^G=\{(a,b):a\in D_t,b\in G,a\ne b\}$. Gold similarity is $\sum_{(a,b)
 
 | dataset | cutoff | metric | R0 | R1 | R2 | R3 |
 | --- | --- | --- | --- | --- | --- | --- |
-| dl19 | 5.0 | cross_distinct_ids | — | 0.5595 [0.5140, 0.6036] | 0.6344 [0.5896, 0.6794] | 0.6395 [0.5935, 0.6830] |
-| dl19 | 5.0 | cross_similarity | — | 0.6026 [0.5608, 0.6432] | 0.7010 [0.6655, 0.7369] | 0.7072 [0.6685, 0.7440] |
+| dl19 | 5.0 | cross_distinct_ids | - | 0.5595 [0.5140, 0.6036] | 0.6344 [0.5896, 0.6794] | 0.6395 [0.5935, 0.6830] |
+| dl19 | 5.0 | cross_similarity | - | 0.6026 [0.5608, 0.6432] | 0.7010 [0.6655, 0.7369] | 0.7072 [0.6685, 0.7440] |
 | dl19 | 5.0 | gold_hits | 2.3953 [1.9302, 2.8605] | 3.1163 [2.6279, 3.5814] | 3.1163 [2.6047, 3.6047] | 3.1395 [2.6279, 3.6047] |
 | dl19 | 5.0 | gold_recall_at_5 | 0.1137 [0.0702, 0.1709] | 0.1554 [0.1040, 0.2191] | 0.1554 [0.1022, 0.2180] | 0.1616 [0.1061, 0.2272] |
 | dl19 | 5.0 | gold_similarity | 0.4762 [0.4331, 0.5179] | 0.5363 [0.4942, 0.5750] | 0.5356 [0.4925, 0.5748] | 0.5363 [0.4944, 0.5738] |
 | dl19 | 5.0 | new_documents | 5.0000 [5.0000, 5.0000] | 2.4884 [2.0698, 2.9070] | 0.3721 [0.2093, 0.5581] | 0.1628 [0.0465, 0.3023] |
-| dl19 | 5.0 | overlap | — | 0.5023 [0.4186, 0.5860] | 0.9070 [0.8698, 0.9442] | 0.9442 [0.9116, 0.9721] |
+| dl19 | 5.0 | overlap | - | 0.5023 [0.4186, 0.5860] | 0.9070 [0.8698, 0.9442] | 0.9442 [0.9116, 0.9721] |
 | dl19 | 5.0 | precision_at_5 | 0.4791 [0.3860, 0.5721] | 0.6233 [0.5256, 0.7163] | 0.6233 [0.5209, 0.7209] | 0.6279 [0.5256, 0.7256] |
-| dl19 | 5.0 | semantic_novelty | — | 0.3018 [0.2601, 0.3471] | 0.2707 [0.2195, 0.3233] | 0.3005 [0.1884, 0.4378] |
+| dl19 | 5.0 | semantic_novelty | - | 0.3018 [0.2601, 0.3471] | 0.2707 [0.2195, 0.3233] | 0.3005 [0.1884, 0.4378] |
 | dl19 | 5.0 | within_similarity | 0.5648 [0.5143, 0.6130] | 0.6373 [0.5914, 0.6827] | 0.6393 [0.5928, 0.6844] | 0.6404 [0.5950, 0.6832] |
-| dl20 | 5.0 | cross_distinct_ids | — | 0.5842 [0.5399, 0.6294] | 0.6680 [0.6327, 0.7029] | 0.6717 [0.6352, 0.7072] |
-| dl20 | 5.0 | cross_similarity | — | 0.6248 [0.5839, 0.6652] | 0.7271 [0.6972, 0.7558] | 0.7312 [0.7007, 0.7598] |
+| dl20 | 5.0 | cross_distinct_ids | - | 0.5842 [0.5399, 0.6294] | 0.6680 [0.6327, 0.7029] | 0.6717 [0.6352, 0.7072] |
+| dl20 | 5.0 | cross_similarity | - | 0.6248 [0.5839, 0.6652] | 0.7271 [0.6972, 0.7558] | 0.7312 [0.7007, 0.7598] |
 | dl20 | 5.0 | gold_hits | 2.1481 [1.7037, 2.6111] | 3.0926 [2.6481, 3.5185] | 3.1481 [2.7037, 3.5741] | 3.2222 [2.7963, 3.6296] |
 | dl20 | 5.0 | gold_recall_at_5 | 0.1580 [0.1108, 0.2109] | 0.2372 [0.1798, 0.3004] | 0.2427 [0.1809, 0.3099] | 0.2516 [0.1916, 0.3173] |
 | dl20 | 5.0 | gold_similarity | 0.4991 [0.4584, 0.5391] | 0.5607 [0.5245, 0.5960] | 0.5600 [0.5219, 0.5962] | 0.5613 [0.5254, 0.5970] |
 | dl20 | 5.0 | new_documents | 5.0000 [5.0000, 5.0000] | 2.3704 [2.0000, 2.7222] | 0.4630 [0.3329, 0.6111] | 0.2963 [0.1481, 0.4630] |
-| dl20 | 5.0 | overlap | — | 0.5259 [0.4519, 0.5963] | 0.9000 [0.8704, 0.9296] | 0.9074 [0.8741, 0.9370] |
+| dl20 | 5.0 | overlap | - | 0.5259 [0.4519, 0.5963] | 0.9000 [0.8704, 0.9296] | 0.9074 [0.8741, 0.9370] |
 | dl20 | 5.0 | precision_at_5 | 0.4296 [0.3407, 0.5185] | 0.6185 [0.5296, 0.7037] | 0.6296 [0.5444, 0.7148] | 0.6444 [0.5593, 0.7259] |
-| dl20 | 5.0 | semantic_novelty | — | 0.2820 [0.2495, 0.3153] | 0.2331 [0.1664, 0.3043] | 0.2615 [0.1964, 0.3209] |
+| dl20 | 5.0 | semantic_novelty | - | 0.2820 [0.2495, 0.3153] | 0.2331 [0.1664, 0.3043] | 0.2615 [0.1964, 0.3209] |
 | dl20 | 5.0 | within_similarity | 0.5684 [0.5198, 0.6156] | 0.6672 [0.6305, 0.7035] | 0.6740 [0.6385, 0.7090] | 0.6741 [0.6357, 0.7111] |
 
 **Interpretation.** Raw rankings become increasingly similar even when identical-ID comparisons are excluded. New IDs become rare; conditional novelty is not necessarily monotonic.
@@ -269,25 +270,25 @@ Let $J_b$ count rejections of already blacklisted texts and $J_a$ count new blac
 | --- | --- | --- | --- | --- | --- |
 | dl19 | 5.0 | blacklist_rejections | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 3.0000 [2.4884, 3.4884] |
 | dl19 | 5.0 | blacklist_size | 0.0000 [0.0000, 0.0000] | 3.0000 [2.4884, 3.4884] | 5.4419 [5.2093, 5.6744] |
-| dl19 | 5.0 | context_repetition_rate | — | 0.0000 [0.0000, 0.0000] | 0.5860 [0.5209, 0.6465] |
+| dl19 | 5.0 | context_repetition_rate | - | 0.0000 [0.0000, 0.0000] | 0.5860 [0.5209, 0.6465] |
 | dl19 | 5.0 | inspected_candidates | 5.0000 [5.0000, 5.0000] | 8.0000 [7.4884, 8.4884] | 10.4419 [10.2093, 10.6744] |
 | dl19 | 5.0 | new_blacklist_additions | 0.0000 [0.0000, 0.0000] | 3.0000 [2.4884, 3.5116] | 2.4419 [2.0233, 2.8372] |
 | dl19 | 5.0 | new_context_passages | 5.0000 [5.0000, 5.0000] | 5.0000 [5.0000, 5.0000] | 2.0698 [1.7674, 2.3953] |
-| dl19 | 5.0 | raw_top_k_history_overlap | — | 2.5116 [2.0930, 2.9302] | 4.5349 [4.3488, 4.7209] |
+| dl19 | 5.0 | raw_top_k_history_overlap | - | 2.5116 [2.0930, 2.9302] | 4.5349 [4.3488, 4.7209] |
 | dl19 | 5.0 | rejection_rate | 0.0000 [0.0000, 0.0000] | 0.3423 [0.2934, 0.3884] | 0.5185 [0.5075, 0.5293] |
-| dl19 | 5.0 | repeated_historical_context | — | 0.0000 [0.0000, 0.0000] | 2.9302 [2.6047, 3.2558] |
-| dl19 | 5.0 | repeated_previous_context | — | 0.0000 [0.0000, 0.0000] | 2.3488 [1.9535, 2.7442] |
+| dl19 | 5.0 | repeated_historical_context | - | 0.0000 [0.0000, 0.0000] | 2.9302 [2.6047, 3.2558] |
+| dl19 | 5.0 | repeated_previous_context | - | 0.0000 [0.0000, 0.0000] | 2.3488 [1.9535, 2.7442] |
 | dl19 | 5.0 | total_rejected | 0.0000 [0.0000, 0.0000] | 3.0000 [2.4884, 3.4884] | 5.4419 [5.2093, 5.6744] |
 | dl20 | 5.0 | blacklist_rejections | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 3.1481 [2.6852, 3.6111] |
 | dl20 | 5.0 | blacklist_size | 0.0000 [0.0000, 0.0000] | 3.2037 [2.7593, 3.6481] | 5.5370 [5.3333, 5.7407] |
-| dl20 | 5.0 | context_repetition_rate | — | 0.0000 [0.0000, 0.0000] | 0.5741 [0.5000, 0.6481] |
+| dl20 | 5.0 | context_repetition_rate | - | 0.0000 [0.0000, 0.0000] | 0.5741 [0.5000, 0.6481] |
 | dl20 | 5.0 | inspected_candidates | 5.0000 [5.0000, 5.0000] | 8.2037 [7.7593, 8.6481] | 10.4815 [10.2593, 10.7037] |
 | dl20 | 5.0 | new_blacklist_additions | 0.0000 [0.0000, 0.0000] | 3.2037 [2.7407, 3.6481] | 2.3333 [1.9815, 2.7037] |
 | dl20 | 5.0 | new_context_passages | 5.0000 [5.0000, 5.0000] | 5.0000 [5.0000, 5.0000] | 2.1296 [1.7778, 2.5000] |
-| dl20 | 5.0 | raw_top_k_history_overlap | — | 2.6296 [2.2593, 3.0000] | 4.5000 [4.3519, 4.6481] |
+| dl20 | 5.0 | raw_top_k_history_overlap | - | 2.6296 [2.2593, 3.0000] | 4.5000 [4.3519, 4.6481] |
 | dl20 | 5.0 | rejection_rate | 0.0000 [0.0000, 0.0000] | 0.3599 [0.3190, 0.3990] | 0.5200 [0.5097, 0.5301] |
-| dl20 | 5.0 | repeated_historical_context | — | 0.0000 [0.0000, 0.0000] | 2.8704 [2.5000, 3.2222] |
-| dl20 | 5.0 | repeated_previous_context | — | 0.0000 [0.0000, 0.0000] | 2.4074 [2.0185, 2.7963] |
+| dl20 | 5.0 | repeated_historical_context | - | 0.0000 [0.0000, 0.0000] | 2.8704 [2.5000, 3.2222] |
+| dl20 | 5.0 | repeated_previous_context | - | 0.0000 [0.0000, 0.0000] | 2.4074 [2.0185, 2.7963] |
 | dl20 | 5.0 | total_rejected | 0.0000 [0.0000, 0.0000] | 3.2037 [2.7407, 3.6481] | 5.4815 [5.2593, 5.7037] |
 
 **Interpretation.** Filtering changes feedback selection, not BM25 eligibility. Zero historical repetition at R2 coexists with high raw ranking overlap; repetition returns at R3 because accepted feedback is not fully blacklisted.
@@ -304,9 +305,9 @@ Let $E_t$ be the set of lowercased regex word tokens in the two parsed expansion
 
 $$V_{lex}(t)=\frac{|E_t\setminus W_{t-1}|}{|E_t|}$$
 
-New terms are the numerator; repeated terms are $|E_t\cap W_{t-1}|$. Jaccard comparisons use the original query or immediately previous expansion vocabulary. Accumulated BM25 query word count counts repeated tokens as well as unique terms; new/removed BM25 terms are set differences between consecutive queries. These are regex words, not Lucene analyser terms or LLM tokens. This is not Alex's IDF-weighted lexical-gain metric.
+New terms are the numerator; repeated terms are $|E_t\cap W_{t-1}|$. Jaccard comparisons use the original query or immediately previous expansion vocabulary. Accumulated BM25 query word count counts repeated tokens as well as unique terms; new/removed BM25 terms are set differences between consecutive queries. These are regex words, not Lucene analyser terms or LLM tokens. This metric uses unweighted vocabulary counts.
 
-Let $T(z)$ be the ordered regex word-token list of text $z$, $O$ the original-query vocabulary, $z_{t,j}$ expansion $j$, and $b_t$ the recorded BM25 query. Define $B_t^{lex}=\operatorname{set}(T(b_t))$ (distinct from the gold history $B_t$).
+Let $T(z)$ be the ordered regex word-token list of text $z$, $O$ the original-query vocabulary, $z_{t,j}$ expansion $j$, and $b_t$ the recorded BM25 query. Define $B_t^{lex}=\mathrm{set}(T(b_t))$ (distinct from the gold history $B_t$).
 
 | Metric | Per-query formula | Meaning |
 |---|---|---|
@@ -329,30 +330,30 @@ Here $J(A,B)=|A\cap B|/|A\cup B|$. Previous-expansion Jaccard is undefined at R1
 
 | dataset | cutoff | metric | R1 | R2 | R3 |
 | --- | --- | --- | --- | --- | --- |
-| dl19 | — | bm25_new_terms | 194.6744 [171.8140, 218.1628] | 101.2326 [87.2791, 116.1860] | 59.9535 [49.9535, 70.8843] |
-| dl19 | — | bm25_previous_round_jaccard | 0.0329 [0.0271, 0.0395] | 0.6670 [0.6421, 0.6915] | 0.8390 [0.8215, 0.8565] |
-| dl19 | — | bm25_query_words | 603.1163 [523.6744, 687.6983] | 1297.5814 [1133.6721, 1470.0983] | 1954.2558 [1702.0459, 2223.5860] |
-| dl19 | — | bm25_removed_terms | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] |
-| dl19 | — | bm25_unique_terms | 200.0698 [176.6273, 224.2558] | 301.3023 [267.4419, 335.2576] | 361.2558 [319.4884, 405.6988] |
-| dl19 | — | expansion_words | 455.2326 [394.6738, 518.8448] | 520.6977 [452.4186, 589.8390] | 492.9767 [416.5105, 574.8395] |
-| dl19 | — | lexical_novelty | 0.9721 [0.9660, 0.9774] | 0.4456 [0.4204, 0.4703] | 0.2767 [0.2519, 0.3016] |
-| dl19 | — | new_expansion_terms | 194.6744 [172.0698, 218.4192] | 101.2326 [87.2326, 116.2797] | 59.9535 [49.5116, 71.1169] |
-| dl19 | — | original_query_jaccard | 0.0277 [0.0225, 0.0336] | 0.0250 [0.0200, 0.0307] | 0.0270 [0.0215, 0.0332] |
-| dl19 | — | previous_expansion_jaccard | — | 0.4098 [0.3910, 0.4281] | 0.4270 [0.4073, 0.4454] |
-| dl19 | — | repeated_expansion_terms | 4.5116 [4.0465, 4.9535] | 121.9535 [108.0000, 136.0471] | 147.9535 [129.5116, 167.5122] |
-| dl19 | — | unique_expansion_terms | 199.1860 [175.9302, 223.4419] | 223.1860 [197.7442, 249.9541] | 207.9070 [181.1860, 236.8843] |
-| dl20 | — | bm25_new_terms | 177.2037 [157.3514, 197.8148] | 88.6296 [76.9806, 101.3519] | 53.0370 [45.8514, 60.5370] |
-| dl20 | — | bm25_previous_round_jaccard | 0.0396 [0.0336, 0.0462] | 0.6737 [0.6441, 0.7025] | 0.8358 [0.8184, 0.8526] |
-| dl20 | — | bm25_query_words | 512.5370 [449.4241, 576.9838] | 1072.8519 [947.2940, 1207.2810] | 1576.7778 [1391.0296, 1762.8912] |
-| dl20 | — | bm25_removed_terms | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] |
-| dl20 | — | bm25_unique_terms | 183.2037 [163.6847, 204.0185] | 271.8333 [244.2958, 299.7417] | 324.8704 [294.4806, 356.1852] |
-| dl20 | — | expansion_words | 387.5556 [341.1292, 436.2968] | 421.5000 [366.0731, 480.9264] | 379.3889 [334.4620, 425.4083] |
-| dl20 | — | lexical_novelty | 0.9703 [0.9653, 0.9750] | 0.4630 [0.4333, 0.4921] | 0.2936 [0.2694, 0.3180] |
-| dl20 | — | new_expansion_terms | 177.2037 [157.9259, 197.5750] | 88.6296 [76.8144, 101.3148] | 53.0370 [46.0000, 60.6856] |
-| dl20 | — | original_query_jaccard | 0.0293 [0.0247, 0.0341] | 0.0275 [0.0232, 0.0319] | 0.0299 [0.0250, 0.0352] |
-| dl20 | — | previous_expansion_jaccard | — | 0.3679 [0.3497, 0.3866] | 0.3975 [0.3806, 0.4145] |
-| dl20 | — | repeated_expansion_terms | 4.5185 [3.9444, 5.0926] | 100.8519 [89.1481, 113.0560] | 124.9074 [112.0736, 137.8889] |
-| dl20 | — | unique_expansion_terms | 181.7222 [162.0556, 201.9269] | 189.4815 [169.0926, 211.3333] | 177.9444 [160.3148, 196.1296] |
+| dl19 | - | bm25_new_terms | 194.6744 [171.8140, 218.1628] | 101.2326 [87.2791, 116.1860] | 59.9535 [49.9535, 70.8843] |
+| dl19 | - | bm25_previous_round_jaccard | 0.0329 [0.0271, 0.0395] | 0.6670 [0.6421, 0.6915] | 0.8390 [0.8215, 0.8565] |
+| dl19 | - | bm25_query_words | 603.1163 [523.6744, 687.6983] | 1297.5814 [1133.6721, 1470.0983] | 1954.2558 [1702.0459, 2223.5860] |
+| dl19 | - | bm25_removed_terms | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] |
+| dl19 | - | bm25_unique_terms | 200.0698 [176.6273, 224.2558] | 301.3023 [267.4419, 335.2576] | 361.2558 [319.4884, 405.6988] |
+| dl19 | - | expansion_words | 455.2326 [394.6738, 518.8448] | 520.6977 [452.4186, 589.8390] | 492.9767 [416.5105, 574.8395] |
+| dl19 | - | lexical_novelty | 0.9721 [0.9660, 0.9774] | 0.4456 [0.4204, 0.4703] | 0.2767 [0.2519, 0.3016] |
+| dl19 | - | new_expansion_terms | 194.6744 [172.0698, 218.4192] | 101.2326 [87.2326, 116.2797] | 59.9535 [49.5116, 71.1169] |
+| dl19 | - | original_query_jaccard | 0.0277 [0.0225, 0.0336] | 0.0250 [0.0200, 0.0307] | 0.0270 [0.0215, 0.0332] |
+| dl19 | - | previous_expansion_jaccard | - | 0.4098 [0.3910, 0.4281] | 0.4270 [0.4073, 0.4454] |
+| dl19 | - | repeated_expansion_terms | 4.5116 [4.0465, 4.9535] | 121.9535 [108.0000, 136.0471] | 147.9535 [129.5116, 167.5122] |
+| dl19 | - | unique_expansion_terms | 199.1860 [175.9302, 223.4419] | 223.1860 [197.7442, 249.9541] | 207.9070 [181.1860, 236.8843] |
+| dl20 | - | bm25_new_terms | 177.2037 [157.3514, 197.8148] | 88.6296 [76.9806, 101.3519] | 53.0370 [45.8514, 60.5370] |
+| dl20 | - | bm25_previous_round_jaccard | 0.0396 [0.0336, 0.0462] | 0.6737 [0.6441, 0.7025] | 0.8358 [0.8184, 0.8526] |
+| dl20 | - | bm25_query_words | 512.5370 [449.4241, 576.9838] | 1072.8519 [947.2940, 1207.2810] | 1576.7778 [1391.0296, 1762.8912] |
+| dl20 | - | bm25_removed_terms | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] |
+| dl20 | - | bm25_unique_terms | 183.2037 [163.6847, 204.0185] | 271.8333 [244.2958, 299.7417] | 324.8704 [294.4806, 356.1852] |
+| dl20 | - | expansion_words | 387.5556 [341.1292, 436.2968] | 421.5000 [366.0731, 480.9264] | 379.3889 [334.4620, 425.4083] |
+| dl20 | - | lexical_novelty | 0.9703 [0.9653, 0.9750] | 0.4630 [0.4333, 0.4921] | 0.2936 [0.2694, 0.3180] |
+| dl20 | - | new_expansion_terms | 177.2037 [157.9259, 197.5750] | 88.6296 [76.8144, 101.3148] | 53.0370 [46.0000, 60.6856] |
+| dl20 | - | original_query_jaccard | 0.0293 [0.0247, 0.0341] | 0.0275 [0.0232, 0.0319] | 0.0299 [0.0250, 0.0352] |
+| dl20 | - | previous_expansion_jaccard | - | 0.3679 [0.3497, 0.3866] | 0.3975 [0.3806, 0.4145] |
+| dl20 | - | repeated_expansion_terms | 4.5185 [3.9444, 5.0926] | 100.8519 [89.1481, 113.0560] | 124.9074 [112.0736, 137.8889] |
+| dl20 | - | unique_expansion_terms | 181.7222 [162.0556, 201.9269] | 189.4815 [169.0926, 211.3333] | 177.9444 [160.3148, 196.1296] |
 
 **Interpretation.** Accumulated query length increases while the proportion of new vocabulary decreases. Growing vocabulary history contributes to this pattern; it is not evidence of a causal filter effect.
 
@@ -490,10 +491,12 @@ Analysis root: `/scratch-shared/scur0915/retrieval_analysis`.
 
 Use `08_statistical_analysis.py` and `09_convergence_future_gains.py` for final DL results. They consume the official per-query scores generated by the 07b evaluation step. The raw rankings are backed up under `~/thinkqe_backup/raw_runs`. Consult each output's config.json for exact source paths and parameters. Principal files: confidence_intervals.csv, paired_statistical_tests.csv, spearman_correlations.csv, performance_validation.csv. Absolute paths are environment-specific.
 
-## Limitations and next experiment
+## Limitations and future work
 
-These are observational filter-enabled, accumulation-enabled trajectories from one API seed. They do not isolate filtering or accumulation effects, quantify between-seed uncertainty, or establish that a stopping policy generalises. Embedding similarity is representation-dependent and not equivalent to factual diversity or relevance. Gold discovery is limited to judged documents. Growing vocabulary history can contribute to decreasing lexical novelty. API seed settings do not guarantee deterministic generation.
+The analysis focuses on Qwen3.6 with a single API seed, with filtering and accumulation enabled. Further experiments across models and seeds are needed to assess generalisability. API seed settings do not guarantee deterministic generation. The relatively small number of judged queries in DL19 and DL20 limits the statistical power of query-level analyses.
 
-Next: compare filter ON versus OFF with the same model/backend, seed, datasets, three rounds, K=5, m=2, accumulation ON, and other settings fixed. First check existing group ablation artifacts. Compare actual feedback repetition and semantic diversity, then raw ranking overlap, distinct-ID similarity, gold discovery and official nDCG. A fixed-ranking counterfactual (actual filtered feedback versus raw top five) can measure immediate selection differences without inference, but cannot measure downstream effects. A full historical-feedback filter is a separate proposed extension. These experiments may help interpret Alex's adaptive stopping signals; they are not completed findings.
+Semantic similarity depends on the embedding representation and does not directly measure factual diversity or relevance. Relevant-document discovery is limited to available relevance judgments. The growing vocabulary history may also contribute to decreasing lexical novelty.
 
-Figures will be regenerated from final CSVs later. No old figures or unverified stopping thresholds are included here.
+The observed retrieval dynamics do not establish causal effects of filtering or accumulation. Controlled ablation experiments could help isolate these effects and investigate alternative feedback selection strategies.
+
+Further analysis could investigate how retrieval behaviour varies across query difficulty levels, models and datasets.
