@@ -1,3 +1,7 @@
+> **Legacy analysis:** This directory contains preliminary retrieval dynamics experiments. It is retained for reproducibility and backward compatibility.
+>
+> For the final Qwen3.6 analysis, see [DL19 and DL20](../retrieval_dynamics_comp/README.md) and [BRIGHT](../retrieval_dynamics_bright/README.md).
+
 ## Ground-Truth Qrels: Data Provenance
 
 ### 1. Source of relevance judgments
