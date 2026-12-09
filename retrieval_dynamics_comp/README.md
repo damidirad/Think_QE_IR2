@@ -114,7 +114,7 @@ Approximately 91.4% (DL19) and 95.7% (DL20) of net nDCG@10 improvement occurs at
 | dl20 | ndcg_at_10 | 2 | 3 | 0.01144 | 0.00312 | 0.02038 | 0.35593 | 0.0096 | 0.0384 |
 | dl20 | ndcg_at_10 | 0 | 3 | 0.19693 | 0.13578 | 0.25836 | 0.84883 | 0.0001 | 0.0008 |
 
-**Interpretation.** Most net nDCG improvement occurs in the first expansion. Later gains vary across queries; DL20 has a significant R2-to-R3 nDCG@10 gain.
+Most net nDCG improvement occurs in the first expansion. Later gains vary across queries; DL20 has a significant R2-to-R3 nDCG@10 gain.
 
 ### Future-gain associations (09)
 
@@ -148,7 +148,7 @@ Approximately 91.4% (DL19) and 95.7% (DL20) of net nDCG@10 improvement occurs at
 | dl20 | 1 | within_similarity | future_new_gold_at_1000 | 54 | -0.21426 | -0.4226 | 0.02321 | 0.11739 | 1.0 |
 | dl20 | 2 | new_documents | future_new_gold_at_1000 | 54 | 0.21261 | -0.05401 | 0.4298 | 0.14219 | 1.0 |
 
-**Interpretation.** No valid correlation survives Holm correction. Aggregate convergence does not establish reliable query-level prediction.
+Overall, no valid correlation survives Holm correction. Aggregate convergence does not establish reliable query-level prediction.
 
 ### Raw ranking similarity (03)
 
@@ -175,7 +175,7 @@ Approximately 91.4% (DL19) and 95.7% (DL20) of net nDCG@10 improvement occurs at
 | dl20 | 5.0 | semantic_novelty | - | 0.2820 [0.2495, 0.3153] | 0.2331 [0.1664, 0.3043] | 0.2615 [0.1964, 0.3209] |
 | dl20 | 5.0 | within_similarity | 0.5684 [0.5198, 0.6156] | 0.6672 [0.6305, 0.7035] | 0.6740 [0.6385, 0.7090] | 0.6741 [0.6357, 0.7111] |
 
-**Interpretation.** Raw rankings become increasingly similar even when identical-ID comparisons are excluded. New IDs become rare; conditional novelty is not necessarily monotonic.
+Across retrieval rounds, raw rankings become increasingly similar even when identical-ID comparisons are excluded. New IDs become rare; conditional novelty is not necessarily monotonic.
 
 ### Lexical novelty and accumulation (07)
 
@@ -206,7 +206,7 @@ Approximately 91.4% (DL19) and 95.7% (DL20) of net nDCG@10 improvement occurs at
 | dl20 | - | repeated_expansion_terms | 4.5185 [3.9444, 5.0926] | 100.8519 [89.1481, 113.0560] | 124.9074 [112.0736, 137.8889] |
 | dl20 | - | unique_expansion_terms | 181.7222 [162.0556, 201.9269] | 189.4815 [169.0926, 211.3333] | 177.9444 [160.3148, 196.1296] |
 
-**Interpretation.** Accumulated query length increases while the proportion of new vocabulary decreases. Growing vocabulary history contributes to this pattern; it is not evidence of a causal filter effect.
+As expansions accumulate, query length increases while the proportion of new vocabulary decreases. Growing vocabulary history contributes to this pattern; it is not evidence of a causal filter effect.
 
 ### Gold-document reachability (04)
 
@@ -277,7 +277,7 @@ Approximately 91.4% (DL19) and 95.7% (DL20) of net nDCG@10 improvement occurs at
 | dl20 | 1000.0 | recovered_gold | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0185 [0.0000, 0.0556] | 0.0556 [0.0000, 0.1667] |
 | dl20 | 1000.0 | retained_gold | 0.0000 [0.0000, 0.0000] | 18.8889 [14.2037, 23.9074] | 23.6667 [17.9630, 29.9819] | 23.8704 [18.1481, 30.0926] |
 
-**Interpretation.** Most additional judged gold discovery occurs at R1, including at depth 1000. Cumulative recall measures historical coverage, not the quality of a single ranking.
+Most additional judged gold discovery occurs at R1, including at depth 1000. Cumulative recall measures historical coverage, not the quality of a single ranking.
 
 ### Feedback filtering and redundancy (05-06)
 
@@ -306,7 +306,7 @@ Approximately 91.4% (DL19) and 95.7% (DL20) of net nDCG@10 improvement occurs at
 | dl20 | 5.0 | repeated_previous_context | - | 0.0000 [0.0000, 0.0000] | 2.4074 [2.0185, 2.7963] |
 | dl20 | 5.0 | total_rejected | 0.0000 [0.0000, 0.0000] | 3.2037 [2.7407, 3.6481] | 5.4815 [5.2593, 5.7037] |
 
-**Interpretation.** Filtering changes feedback selection, not BM25 eligibility. Zero historical repetition at R2 coexists with high raw ranking overlap; repetition returns at R3 because accepted feedback is not fully blacklisted.
+It is important to distinguish feedback selection from retrieval: filtering changes the former, not BM25 eligibility. Zero historical repetition at R2 coexists with high raw ranking overlap; repetition returns at R3 because accepted feedback is not fully blacklisted.
 
 ## 5. Mathematical definitions and statistical methodology
 

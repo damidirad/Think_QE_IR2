@@ -75,7 +75,13 @@ Raw ranking overlap rises sharply, reaching 91.57% at depth five and 93.11% at d
 | Overlap @10 | - | .4159 [.3987,.4331] | .8803 [.8721,.8881] | .9311 [.9245,.9372] |
 | Lexical novelty | - | .8751 [.8712,.8789] | .4398 [.4353,.4444] | .3069 [.3028,.3112] |
 
-**Interpretation.** Most net macro nDCG improvement occurs in the first expansion; later rounds can still help or harm individual queries.
+Most net macro nDCG improvement occurs in the first expansion; later rounds can still help or harm individual queries.
+
+### Per-query retrieval effectiveness distributions
+
+While aggregate nDCG@10 captures overall retrieval effectiveness, it can hide substantial variability across individual queries. A complementary analysis examines these distributions across BRIGHT domains and retrieval rounds using the local Qwen3.6-27B-FP8 experiments.
+
+See [per-query retrieval effectiveness](query_score_distributions/README.md) for violin plots, descriptive statistics, validation and interpretation.
 
 ### Future-gain associations (09)
 
@@ -99,7 +105,7 @@ Raw ranking overlap rises sharply, reaching 91.57% at depth five and 93.11% at d
 
 84 correlation records, 66 valid, zero Holm-significant. All valid absolute correlations are below .12. Constant or undefined features are not interpreted as zero correlations.
 
-**Interpretation.** No valid correlation survives Holm correction. Aggregate convergence does not establish reliable query-level prediction.
+Overall, no valid correlation survives Holm correction. Aggregate convergence does not establish reliable query-level prediction.
 
 ### Raw ranking similarity (03)
 
@@ -123,7 +129,7 @@ Raw ranking overlap rises sharply, reaching 91.57% at depth five and 93.11% at d
 
 Zero-filled novelty is a separate descriptive metric assigning zero when conditional novelty is undefined. It combines novelty availability and magnitude; it is not the conditional metric.
 
-**Interpretation.** Raw rankings become increasingly similar even when identical-ID comparisons are excluded. New IDs become rare; conditional novelty is not necessarily monotonic.
+Across retrieval rounds, raw rankings become increasingly similar even when identical-ID comparisons are excluded. New IDs become rare; conditional novelty is not necessarily monotonic.
 
 ### Lexical novelty and accumulation (07)
 
@@ -141,7 +147,7 @@ Zero-filled novelty is a separate descriptive metric assigning zero when conditi
 | BM25 previous-round Jaccard | .1810 | .7031 | .8302 |
 | Removed BM25 terms | 0 | 0 | 0 |
 
-**Interpretation.** Accumulated query length increases while the proportion of new vocabulary decreases. Growing vocabulary history contributes to this pattern; it is not evidence of a causal filter effect.
+As expansions accumulate, query length increases while the proportion of new vocabulary decreases. Growing vocabulary history contributes to this pattern; it is not evidence of a causal filter effect.
 
 ### Gold-document reachability (04)
 
@@ -158,7 +164,7 @@ Zero-filled novelty is a separate descriptive metric assigning zero when conditi
 | Current gold @1000 | 3.5552 | 4.5022 | 4.5330 | 4.5250 |
 | Current recall @1000 | .7080 | .8834 | .8858 | .8820 |
 
-**Interpretation.** Most additional judged gold discovery occurs at R1, including at depth 1000. Cumulative recall measures historical coverage, not the quality of a single ranking.
+Most additional judged gold discovery occurs at R1, including at depth 1000. Cumulative recall measures historical coverage, not the quality of a single ranking.
 
 ### Feedback filtering and redundancy (05-06)
 
@@ -177,7 +183,7 @@ Zero-filled novelty is a separate descriptive metric assigning zero when conditi
 | Within-context duplicate slots | .1355 | .1396 | .1235 |
 | Context has duplicate texts (rate) | .1134 | .1042 | .0960 |
 
-**Interpretation.** Filtering changes feedback selection, not BM25 eligibility. Zero historical repetition at R2 coexists with high raw ranking overlap; repetition returns at R3 because accepted feedback is not fully blacklisted.
+It is important to distinguish feedback selection from retrieval: filtering changes the former, not BM25 eligibility. Zero historical repetition at R2 coexists with high raw ranking overlap; repetition returns at R3 because accepted feedback is not fully blacklisted.
 
 ## 5. Mathematical definitions and statistical methodology
 
