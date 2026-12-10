@@ -1,11 +1,13 @@
 # ThinkQE experiment results
 
-Availability checked on **2026-12-03** on Snellius. The tables cover retrieval, answer generation, coverage, adaptive stopping, and the query- and document-level analyses. The scratch appendices retain individual seeds, intermediate rounds, pilot conditions, and source filenames. Scores reproduced from saved rankings are identified separately from scores read from experiment outputs or retained in the draft.
+The initial Snellius inventory was checked on **2026-12-03**. The report was refreshed on **2026-12-10** against the current branch heads and the new analysis artifacts. The tables cover retrieval, answer generation, coverage, adaptive stopping, and the query- and document-level analyses. The scratch appendices retain individual seeds, intermediate rounds, pilot conditions, and source filenames. Scores reproduced from saved rankings are identified separately from scores read from experiment outputs or retained in the draft.
 
 ## What the results support
 
 - **Query expansion improves retrieval.** Qwen3.6 API runs move TREC DL19 and DL20 nDCG@10 from 50.6 / 48.0 to 67.4 / 67.7. On the seven BRIGHT StackExchange domains, the same runs rise from 17.2 to 37.8. Round 1 already reaches 37.0 on BRIGHT. The difficulty analysis finds that high-baseline queries lose nDCG@10 on average in rounds 2 and 3.
 - **Ranking convergence reduced expansion work in the local AdaThinkQE runs.** It averaged 38.55 nDCG@10 across seven domains at seed 0 and stopped 505 of 749 queries before the cap. It used 1,718 rounds, 23.54% fewer than the fixed three-round budget. The AdaThinkQE section reports query-level standard deviations.
+- **The first expansion delivers most of the retrieval gain.** In the Qwen3.6 API analysis, round 1 accounts for 91.4% of net DL19 nDCG@10 gain, 95.7% on DL20, and 95.8% on BRIGHT. DL20 also gains 1.14 points from round 2 to round 3 (Holm-adjusted p = 0.0384). Across the three datasets, none of 196 valid exploratory correlations between convergence signals and next-round gains survives Holm correction.
+- **The local BRIGHT gains vary across queries.** The count of queries with zero nDCG@10 falls from 453 at BM25 to 267 after one expansion and ends at 263 after three. Robotics has a median of zero in every round and a final mean of 21.64.
 - **The reproduction ablations support thinking, accumulation, and repeated retrieval.** At six generation calls, three feedback rounds scored 34.7 versus 32.9 for six parallel samples in one round. The paired tests detected losses from removing thinking or accumulation. The reported tests did not detect a redundancy-filter effect or a difference among the five reproduced backbones after multiplicity correction.
 - **The answer-level gains vary by benchmark.** BRIGHT short-answer judge scores increased by 10.2 points over BM25, with refusals falling from 309 to 159. Closed book led that prompt at 36.6 versus ThinkQE's 31.8. ThinkQE led BM25 by 2.2 points on the long-answer judge. CRUX-MultiNews gained 4.7 coverage points over BM25, while the DUC04 interval included zero. CAsT's paired report comparisons against BM25 and closed book had intervals that included zero. BrowseComp-Plus ThinkQE and BM25 each got 22 of 830 answers correct, compared with 10 closed book.
 - **The surviving files cover more than the main report.** They include additional recall cutoffs, per-seed local results, adaptive and CoverageBench pilots, and DL19 semantic-similarity and reachability tables. Of 460 legacy run directories, 382 were empty at the time of the check. Several older reproduction and ablation results survive as draft tables. The corrected model-cache path contains model directories with uneven weight-file retention.
@@ -19,7 +21,9 @@ Availability checked on **2026-12-03** on Snellius. The tables cover retrieval, 
 - [BrowseComp-Plus retrieval and answer evaluation](#browsecomp-plus-retrieval-and-answer-evaluation)
 - [CoverageBench retrieval and reports](#coveragebench-retrieval-and-reports)
 - [AdaThinkQE on BRIGHT](#adathinkqe-on-bright)
+  - [Per-query score distributions](#per-query-score-distributions)
 - [Retrieval dynamics](#retrieval-dynamics)
+  - [Qwen3.6 API retrieval dynamics across DL19, DL20 and BRIGHT](#qwen36-api-retrieval-dynamics-across-dl19-dl20-and-bright)
 - [Scratch run metrics and artifact index](#scratch-run-metrics-and-artifact-index)
 
 ## Availability and source coverage
@@ -33,6 +37,7 @@ Availability checked on **2026-12-03** on Snellius. The tables cover retrieval, 
 | `/scratch-shared/scur0920/thinkqe/outputs` | Directory readable | Qwen3.6 API TREC DL and BRIGHT, BRIGHT RAG, both CRUX datasets, CAsT 2020, BrowseComp-Plus local retrieval and RAG. The stopped `browsecomp_Qwen3.6__batched_s0` folder is permission denied. |
 | `/scratch-shared/araudvee/thinkqe/outputs` | Directory readable from this account | AdaThinkQE production, exploratory and incomplete runs. |
 | `/scratch-shared/scur0915/embedding_analysis` | Directory readable | DL19 retrieval dynamics and the DL19/DL20 judgment copies. The [SBERT FAISS index](/scratch-shared/scur0915/msmarco-sbert) resolves to a readable cache directory. |
+| `/scratch-shared/scur0915/retrieval_analysis` and `/scratch-shared/scur0915/retrieval_analysis_bright` | Documented output directories readable | [DL19/DL20 analysis](/scratch-shared/scur0915/retrieval_analysis) and [BRIGHT API analysis](/scratch-shared/scur0915/retrieval_analysis_bright/bright_Qwen3.6_standard_k5_s0_r0-1-2-3) include validation, confidence intervals, paired tests, future-gain correlations, and figures. |
 | `/scratch-shared/scur0900/thinkqe/shared_data/bright_data` | Qrels and index directories accessible. Shared query folder is empty. | [Working-tree query TSVs](bright/data/pyserini_queries/) and [working-tree qrel TSVs](bright/data/pyserini_qrels/) include the seven StackExchange domains and five additional BRIGHT domains. |
 | Other owner-restricted locations | Permission denied | The `scur0900/thinkqe` parent cannot be listed, but known child paths can be traversed. The `scur0920` model, Pyserini and API caches, CoverageBench data folder, and the other users' source home folders are also restricted. |
 
@@ -42,8 +47,9 @@ Availability checked on **2026-12-03** on Snellius. The tables cover retrieval, 
 | --- | --- | --- |
 | `origin/main` | `695546e` | [ThinkQE results report](https://github.com/damidirad/Think_QE_IR2/blob/695546e9bc906ed52e5f1b342ccaf6907b7cdbb4/snellius/RESULTS_Qwen3.6.md) with full draft and extension tables. The [scratch report](/scratch-shared/scur0920/thinkqe/outputs/RESULTS_Qwen3.6.md) agrees on result tables. Git adds the dedicated log locations. |
 | `main` | `c0c5df7` | Earlier local tip with BrowseComp-Plus preparation and trajectory checks. |
-| `extensions/adaptive_rounds` and `origin/extensions/adaptive_rounds` | `5ec822b` plus working tree | [AdaThinkQE BRIGHT report](snellius/ADATHINKQE_BRIGHT_RESULTS.md) and current Snellius output files. |
-| `analysis/thinkqe-retrieval-behavior` and `origin/analysis/thinkqe-retrieval-behavior` | `352b830` | [Query-difficulty CSVs](https://github.com/damidirad/Think_QE_IR2/tree/352b8303d9875a4a5430c53b7eb4bd2cd8d8a9e8/analysis/query_difficulty/results) and [retrieval-dynamics scripts](https://github.com/damidirad/Think_QE_IR2/tree/352b8303d9875a4a5430c53b7eb4bd2cd8d8a9e8/retrieval_dynamics). Git history also retains a preliminary biology table and plots. |
+| `extensions/adaptive_rounds` and `origin/extensions/adaptive_rounds` | `bd9a379` plus working tree | [AdaThinkQE BRIGHT report](snellius/ADATHINKQE_BRIGHT_RESULTS.md) and current Snellius output files. |
+| `analysis/thinkqe-retrieval-behavior` | `352b830` | [BRIGHT query-difficulty CSVs](https://github.com/damidirad/Think_QE_IR2/tree/352b8303d9875a4a5430c53b7eb4bd2cd8d8a9e8/analysis/query_difficulty/results) and the earlier [DL19 pipeline](https://github.com/damidirad/Think_QE_IR2/tree/352b8303d9875a4a5430c53b7eb4bd2cd8d8a9e8/retrieval_dynamics). |
+| `origin/analysis/thinkqe-retrieval-behavior` | `f61bdc6` | [DL19/DL20 API dynamics](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/README.md), [BRIGHT API dynamics](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/README.md), and [local BRIGHT per-query score distributions](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/README.md). The earlier query-difficulty CSVs are identical at both tips. |
 | `origin/reproduction` | `14c53b0` | Reproduction setup and generation scripts. The result rows come from the draft tables and the surviving scratch files. |
 | Configured `upstream/main` | `bd4a643` | Original ThinkQE code and README. Published reference rows below are reproduced as reported in the project results report. |
 
@@ -121,12 +127,14 @@ BM25 plus three expansion rounds. Metrics are on the 0–100 scale. The rows mar
 | 2 | 66.9 | 45.7 | 89.1 | 66.5 | 45.2 | 88.5 |
 | 3 | 67.4 | 46.0 | 89.0 | 67.7 | 46.1 | 88.7 |
 
-| Round | DL19 R@5 | DL19 R@10 | DL20 R@5 | DL20 R@10 |
-|---|---|---|---|---|
-| 0 (BM25) | 11.4 | 17.5 | 15.8 | 24.7 |
-| 1 | 15.5 | 23.6 | 23.7 | 35.6 |
-| 2 | 15.5 | 24.6 | 24.3 | 34.5 |
-| 3 | 16.2 | 25.0 | 25.2 | 35.0 |
+| Round | DL19 nDCG@5 | DL19 R@5 | DL19 R@10 | DL20 nDCG@5 | DL20 R@5 | DL20 R@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 (BM25) | 52.78 | 11.4 | 17.5 | 50.67 | 15.8 | 24.7 |
+| 1 | 68.46 | 15.5 | 23.6 | 69.32 | 23.7 | 35.6 |
+| 2 | 68.82 | 15.5 | 24.6 | 70.22 | 24.3 | 34.5 |
+| 3 | 68.77 | 16.2 | 25.0 | 71.45 | 25.2 | 35.0 |
+
+The added nDCG@5 scores use official trec_eval, on the same 0–100 scale as the other columns. [Per-query validation and scores](/scratch-shared/scur0915/retrieval_analysis/official_ndcg/20261209_145424_242294) · [Paired round comparisons](#qwen36-api-retrieval-dynamics-across-dl19-dl20-and-bright)
 
 ### BRIGHT StackExchange
 
@@ -147,7 +155,10 @@ Final nDCG@10 on the 0–100 scale. The average gives each domain equal weight. 
 | OpenThinker2-7B | Ours | 48.6 ± 0.5 | 52.7 ± 0.1 | 24.3 ± 0.9 | 36.3 ± 0.7 | 19.4 ± 1.0 | 29.1 ± 0.5 | 26.9 ± 1.1 | 33.9 ± 0.2 |
 | Phi-4-reasoning † | Paper | 51.8 | 53.5 | 29.7 | 38.5 | 21.8 | 29.3 | 27.7 | 36.0 |
 | Phi-4-reasoning † | Ours | 51.4 ± 0.8 | 53.6 ± 0.4 | 28.2 ± 0.6 | 38.7 ± 0.2 | 21.2 ± 0.7 | 28.3 ± 0.6 | 27.5 ± 0.3 | 35.6 ± 0.0 |
-| **Qwen3.6 (API, not in paper)** | Ours, 1 seed | **56.7** | **58.1** | 29.2 | 38.4 | **23.6** | **30.4** | 28.4 | **37.8** |
+| Qwen3.6 (API) | API, seed 0 | 56.7 | 58.1 | 29.2 | 38.4 | 23.6 | 30.4 | 28.4 | 37.8 |
+| Qwen3.6-27B-FP8, fixed three rounds | Local vLLM, seed 0 | 56.17 | 58.92 | 28.90 | 38.67 | 21.64 | 32.19 | 29.57 | 38.01 |
+
+The API and local vLLM rows each represent a single run at seed 0. The local scores come from the [fixed-round results and per-query distributions](#fixed-round-thinkqe-by-expansion-round).
 
 ‡ The original Qwen3-14B Stack Overflow cell was reported as 16.1 and the reproduction as 28.6. Substituting 28.6 into the paper row would move its average to 35.4. The cause of the discrepancy is unverified. The BRIGHT judgment versions account for the differences between the draft BM25 row and the Qwen3.6 API round-0 scores. The matched Qwen3.6 baseline is in the next table.
 
@@ -200,6 +211,10 @@ R1-Distill-Qwen-14B, mean ± standard deviation over three local seeds. Calls co
 | − both (not in paper) | 6 | – | 34.6 ± 0.2 | 1.00 |
 
 ᵃ Compared with k = 2. ᵇ Compared with the same number of calls spread over multiple retrieval rounds. The uncorrected p-values were 0.67 for removing the filter and 0.88 for removing both components.
+
+![BRIGHT nDCG at 10 for sequential feedback rounds and parallel samples at the same sample budgets](assets/bright_parallel_vs_sequential.png)
+
+The blue line shows sequential feedback rounds with two samples per round. The orange line shows an equal number of samples in a single round. The plotted means and error bars use the three-seed reproduction results in the table above. [PDF](assets/bright_parallel_vs_sequential.pdf)
 
 ### Query repetition weight λ
 
@@ -433,42 +448,620 @@ The scratch appendix adds graded nDCG@20 for CRUX and CAsT as well as all full a
 
 ## AdaThinkQE on BRIGHT
 
-The local lexical-gain runs at 0.10 are reported as **ThinkQE (fixed 3 rounds), Qwen3.6-27B-FP8**. Every query used all three rounds. The local baseline averaged 38.01 nDCG@10 across the seven splits. [Local baseline results and lexical-gain analysis](snellius/bright_lexical_gain/README.md)
-
 Seven production runs used local `Qwen/Qwen3.6-27B-FP8` through vLLM with seed 0, temperature 0.7, two samples per expansion round, five feedback passages, passage filtering, and accumulated expansions. BM25 is round 0. Ranking convergence stops at top-10 Jaccard ≥ 0.80, with a cap of three expansion rounds.
 
-nDCG@10 ranges from 0 to 100. Each cell gives the mean followed by the population standard deviation (SD). Domain and pooled rows measure spread across queries. The macro row weights the seven domain means equally and its SD measures spread across those means. Δ is the signed AdaThinkQE minus fixed-round ThinkQE score, paired by query. Its SD is nonnegative. Each ThinkQE configuration has one completed seed, so between-seed standard deviation is unavailable.
+The local runs originally configured with lexical gain at 0.10 are reported as **ThinkQE (fixed 3 rounds), Qwen3.6-27B-FP8**. All 749 queries reached the cap and the seven-domain mean was 38.01 nDCG@10. The API reference in the table comes from a separate run. [Local baseline results and lexical-gain analysis](snellius/bright_lexical_gain/README.md)
 
-| BRIGHT domain | Queries | BM25 | AdaThinkQE (ranking convergence) | ThinkQE (API, 3 rounds) | Δ AdaThinkQE − ThinkQE |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Biology | 103 | 18.45 (SD 26.45) | 56.40 (SD 35.92) | 56.69 (SD 35.47) | -0.29 (SD 9.38) |
-| Earth Science | 116 | 28.45 (SD 30.55) | 58.60 (SD 34.56) | 58.05 (SD 34.30) | +0.55 (SD 12.98) |
-| Economics | 103 | 16.45 (SD 29.10) | 29.40 (SD 34.10) | 29.19 (SD 34.41) | +0.21 (SD 8.88) |
-| Psychology | 101 | 13.42 (SD 27.34) | 40.97 (SD 36.57) | 38.43 (SD 35.68) | +2.54 (SD 11.76) |
-| Robotics | 101 | 10.91 (SD 21.49) | 22.57 (SD 30.64) | 23.59 (SD 31.87) | -1.02 (SD 11.06) |
-| Stack Overflow | 117 | 16.60 (SD 28.89) | 33.08 (SD 34.11) | 30.40 (SD 33.71) | +2.68 (SD 13.52) |
-| Sustainable Living | 108 | 16.13 (SD 26.69) | 28.81 (SD 32.77) | 28.40 (SD 31.66) | +0.41 (SD 10.14) |
-| **Seven-domain macro mean** | 749 | 17.20 (SD 5.13) | 38.55 (SD 13.04) | 37.82 (SD 13.02) | +0.73 (SD 1.28) |
-| **All queries pooled** | 749 | 17.40 (SD 27.94) | 38.76 (SD 36.56) | 38.01 (SD 36.33) | +0.76 (SD 11.37) |
+### Retrieval quality
+
+nDCG@10 ranges from 0 to 100. Each cell gives the mean followed by the population standard deviation (SD). Domain and pooled rows measure spread across queries. The macro row weights the seven domain means equally and its SD measures spread across those means. Each configuration uses one seed. Bold marks the highest displayed nDCG@10 in each row.
+
+| BRIGHT domain | Queries | BM25 | AdaThinkQE (ranking convergence) | AdaThinkQE (lexical gain) | AdaThinkQE (semantic novelty) | ThinkQE |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Biology | 103 | 18.45 (SD 26.45) | 56.40 (SD 35.92) | 56.43 (SD 35.84) | 56.14 (SD 36.11) | **56.69 (SD 35.47)** |
+| Earth Science | 116 | 28.45 (SD 30.55) | 58.60 (SD 34.56) | 58.95 (SD 34.22) | **59.00 (SD 34.30)** | 58.05 (SD 34.30) |
+| Economics | 103 | 16.45 (SD 29.10) | **29.40 (SD 34.10)** | 28.92 (SD 34.52) | 28.67 (SD 34.47) | 29.19 (SD 34.41) |
+| Psychology | 101 | 13.42 (SD 27.34) | **40.97 (SD 36.57)** | 39.02 (SD 36.33) | 39.73 (SD 36.25) | 38.43 (SD 35.68) |
+| Robotics | 101 | 10.91 (SD 21.49) | 22.57 (SD 30.64) | 21.36 (SD 29.47) | 21.63 (SD 30.03) | **23.59 (SD 31.87)** |
+| Stack Overflow | 117 | 16.60 (SD 28.89) | **33.08 (SD 34.11)** | 31.31 (SD 33.07) | 31.39 (SD 33.08) | 30.40 (SD 33.71) |
+| Sustainable Living | 108 | 16.13 (SD 26.69) | 28.81 (SD 32.77) | 29.16 (SD 31.96) | **29.40 (SD 32.20)** | 28.40 (SD 31.66) |
+| **Seven-domain macro mean** | 749 | 17.20 (SD 5.13) | **38.55 (SD 13.04)** | 37.88 (SD 13.43) | 37.99 (SD 13.34) | 37.82 (SD 13.02) |
+| **All queries pooled** | 749 | 17.40 (SD 27.94) | **38.76 (SD 36.56)** | 38.10 (SD 36.29) | 38.22 (SD 36.38) | 38.01 (SD 36.33) |
 
 The fixed-round reference uses round-3 rankings from the separately generated Qwen3.6 API ThinkQE runs. Both conditions use the same domain queries and judgments. AdaThinkQE averages +0.73 nDCG@10 points across domains in this comparison. The runs used different serving backends and generation trajectories, so the score difference cannot be attributed to early stopping alone.
 
-| BRIGHT domain | AdaThinkQE stops in rounds 1 / 2 / 3 | AdaThinkQE rounds | ThinkQE stops in rounds 1 / 2 / 3 | ThinkQE rounds |
-| --- | ---: | ---: | ---: | ---: |
-| Biology | 3 / 66 / 34 | 2.30 (SD 0.52) | 0 / 0 / 103 | 3.00 (SD 0.00) |
-| Earth Science | 1 / 83 / 32 | 2.27 (SD 0.46) | 0 / 0 / 116 | 3.00 (SD 0.00) |
-| Economics | 4 / 69 / 30 | 2.25 (SD 0.52) | 0 / 0 / 103 | 3.00 (SD 0.00) |
-| Psychology | 1 / 72 / 28 | 2.27 (SD 0.46) | 0 / 0 / 101 | 3.00 (SD 0.00) |
-| Robotics | 5 / 58 / 38 | 2.33 (SD 0.56) | 0 / 0 / 101 | 3.00 (SD 0.00) |
-| Stack Overflow | 6 / 60 / 51 | 2.38 (SD 0.58) | 0 / 0 / 117 | 3.00 (SD 0.00) |
-| Sustainable Living | 4 / 73 / 31 | 2.25 (SD 0.51) | 0 / 0 / 108 | 3.00 (SD 0.00) |
-| **All queries** | 24 / 481 / 244 | 2.29 (SD 0.52) | 0 / 0 / 749 | 3.00 (SD 0.00) |
+The lexical-gain column replays the 0.50 cutoff on the saved local Qwen3.6-27B-FP8 trajectories. It stops 596 queries after round 2 and saves 26.52% of expansion rounds. The seven-domain mean is **37.88 nDCG@10**, 0.13 points below the matched local fixed-three-round baseline of 38.01. [Lexical threshold replay](snellius/bright_lexical_gain/threshold_sweep.csv)
 
-Ranking convergence stopped **505 of 749 queries (67.4%)** before the cap. It used **1,718 expansion rounds** (3,436 generation samples), **529 fewer rounds (23.54%)** than the fixed three-round budget of 2,247. Stopping-round standard deviations are across queries and generation counts come from the completed histories.
+The semantic-novelty column replays the **0.050** cutoff on the same saved local trajectories using the prebuilt Reason-Embed passage vectors. Its seven-domain mean is **37.99 nDCG@10**, 0.02 points below the matched local baseline of 38.01. [Semantic threshold replay](snellius/bright_semantic_novelty/threshold_sweep.csv)
 
-Per-query scores come from `trec_eval -c -q -m ndcg_cut.10` using the working-tree BRIGHT qrels. The inputs are `bm25-aug0_result_retrieval.trec` and `final_result_retrieval.trec` in the ranking-convergence runs and `bm25-aug3_result_retrieval.trec` in the fixed-round runs. The evaluator reproduced every saved domain mean. For scores or stopping rounds $x_i$, population variance is $\sum_i (x_i - \bar{x})^2/n$, and standard deviation is its square root. Here $n$ counts queries in the domain or pooled rows and domains in the macro row. Stopping rounds come from `adaptive_summary.json`. The Psychology run reused saved generations after a Lucene clause-limit failure. [AdaThinkQE outputs](/scratch-shared/araudvee/thinkqe/outputs) · [Fixed-round ThinkQE outputs](/scratch-shared/scur0920/thinkqe/outputs)
+### Fixed-round ThinkQE by expansion round
+
+These scores come from the local **ThinkQE (fixed 3 rounds)** run with Qwen3.6-27B-FP8 at seed 0. Round 0 applies BM25 to the original query. Rounds 1–3 apply BM25 after each expansion. All 749 queries completed every round. nDCG@10 is on a 0–100 scale, and the mean gives each split equal weight. Bold marks the highest score in each row.
+
+![Fixed-round ThinkQE nDCG at 10 by round for all BRIGHT splits](snellius/bright_fixed_round_ndcg.png)
+
+| BRIGHT split | Queries | Round 0 (BM25) | Round 1 | Round 2 | Round 3 | R3 median | R3 SD | R3 zero-score queries |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Biology | 103 | 18.45 | 55.79 | **56.43** | 56.17 | 69.34 | 36.10 | 21.36% |
+| Earth Science | 116 | 28.45 | 58.11 | **59.00** | 58.92 | 61.71 | 34.24 | 11.21% |
+| Economics | 103 | 16.45 | 28.73 | **28.98** | 28.90 | 11.28 | 34.39 | 48.54% |
+| Psychology | 101 | 13.42 | **39.23** | 38.98 | 38.67 | 31.55 | 36.39 | 33.66% |
+| Robotics | 101 | 10.91 | 20.53 | **22.14** | 21.64 | 0.00 | 30.21 | 55.45% |
+| Stack Overflow | 117 | 16.60 | 29.60 | 31.27 | **32.19** | 26.41 | 33.29 | 40.17% |
+| Sustainable Living | 108 | 16.13 | 28.06 | 28.70 | **29.57** | 17.72 | 32.24 | 37.96% |
+| **Seven-split mean** | **749** | 17.20 | 37.15 | 37.93 | **38.01** | — | — | — |
+
+The first expansion improved nDCG@10 on every split and raised the mean by **19.95 points**. Rounds 2 and 3 added **0.86 points** combined. Stack Overflow and Sustainable Living improved from round 2 to round 3, while the other five splits peaked earlier. [Saved metrics and run paths](snellius/bright_lexical_gain/fixed_round_baseline.csv)
+
+#### Per-query score distributions
+
+The violin widths show score density. Diamonds represent means, circles represent medians, and vertical bars span the interquartile range. The R3 SD in the table above is the population SD across queries within each split. The first round reduced the zero-score share in every domain. In Biology the mean and median rose from R1 to R2 while the zero-score share also rose from 19.42% to 21.36%.
+
+![Per-query nDCG at 10 distributions across four rounds and seven BRIGHT domains](assets/bright_ndcg_distributions.png)
+
+[PDF](assets/bright_ndcg_distributions.pdf) · [Branch analysis](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/README.md) · [Full statistics CSV](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/distribution_summary.csv) · [Per-query inputs](https://github.com/damidirad/Think_QE_IR2/tree/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/input)
+
+Individual domain plots · [Biology](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/figures/biology_ndcg_distribution.png) · [Earth Science](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/figures/earth_science_ndcg_distribution.png) · [Economics](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/figures/economics_ndcg_distribution.png) · [Psychology](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/figures/psychology_ndcg_distribution.png) · [Robotics](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/figures/robotics_ndcg_distribution.png) · [Stack Overflow](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/figures/stackoverflow_ndcg_distribution.png) · [Sustainable Living](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/query_score_distributions/figures/sustainable_living_ndcg_distribution.png)
+
+<details>
+<summary>Per-domain descriptive statistics for all 28 domain-round groups</summary>
+
+| Domain | Round | Queries | Mean | Median | SD | Q1 | Q3 | Zero | Perfect |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Biology | 0 | 103 | 18.45 | 0.00 | 26.45 | 0.00 | 32.82 | 57.28% | 2.91% |
+| Biology | 1 | 103 | 55.79 | 63.09 | 35.80 | 26.41 | 87.06 | 19.42% | 13.59% |
+| Biology | 2 | 103 | 56.43 | 69.34 | 35.85 | 26.03 | 85.64 | 21.36% | 12.62% |
+| Biology | 3 | 103 | 56.17 | 69.34 | 36.10 | 20.92 | 84.95 | 21.36% | 12.62% |
+| Earth Science | 0 | 116 | 28.45 | 20.94 | 30.55 | 0.00 | 49.75 | 38.79% | 4.31% |
+| Earth Science | 1 | 116 | 58.11 | 61.31 | 33.41 | 31.22 | 90.94 | 11.21% | 16.38% |
+| Earth Science | 2 | 116 | 59.00 | 61.74 | 34.38 | 30.22 | 93.04 | 12.07% | 18.97% |
+| Earth Science | 3 | 116 | 58.92 | 61.71 | 34.24 | 30.26 | 91.97 | 11.21% | 18.10% |
+| Economics | 0 | 103 | 16.45 | 0.00 | 29.10 | 0.00 | 18.46 | 60.19% | 6.80% |
+| Economics | 1 | 103 | 28.73 | 11.28 | 33.96 | 0.00 | 60.24 | 47.57% | 6.80% |
+| Economics | 2 | 103 | 28.98 | 9.55 | 34.52 | 0.00 | 56.53 | 47.57% | 5.83% |
+| Economics | 3 | 103 | 28.90 | 11.28 | 34.39 | 0.00 | 52.72 | 48.54% | 6.80% |
+| Psychology | 0 | 101 | 13.42 | 0.00 | 27.34 | 0.00 | 13.57 | 71.29% | 3.96% |
+| Psychology | 1 | 101 | 39.23 | 33.33 | 36.71 | 0.00 | 63.90 | 32.67% | 12.87% |
+| Psychology | 2 | 101 | 38.98 | 33.33 | 36.32 | 0.00 | 63.69 | 32.67% | 10.89% |
+| Psychology | 3 | 101 | 38.67 | 31.55 | 36.39 | 0.00 | 63.69 | 33.66% | 9.90% |
+| Robotics | 0 | 101 | 10.91 | 0.00 | 21.49 | 0.00 | 13.89 | 71.29% | 1.98% |
+| Robotics | 1 | 101 | 20.53 | 0.00 | 30.22 | 0.00 | 35.62 | 59.41% | 4.95% |
+| Robotics | 2 | 101 | 22.14 | 0.00 | 30.94 | 0.00 | 38.69 | 55.45% | 4.95% |
+| Robotics | 3 | 101 | 21.64 | 0.00 | 30.21 | 0.00 | 42.29 | 55.45% | 3.96% |
+| Stack Overflow | 0 | 117 | 16.60 | 0.00 | 28.89 | 0.00 | 22.01 | 64.96% | 5.13% |
+| Stack Overflow | 1 | 117 | 29.60 | 21.84 | 33.10 | 0.00 | 49.35 | 42.74% | 5.98% |
+| Stack Overflow | 2 | 117 | 31.27 | 24.74 | 33.04 | 0.00 | 55.31 | 39.32% | 5.98% |
+| Stack Overflow | 3 | 117 | 32.19 | 26.41 | 33.29 | 0.00 | 61.31 | 40.17% | 5.13% |
+| Sustainable Living | 0 | 108 | 16.13 | 0.00 | 26.69 | 0.00 | 22.57 | 62.04% | 3.70% |
+| Sustainable Living | 1 | 108 | 28.06 | 15.94 | 32.48 | 0.00 | 50.00 | 38.89% | 6.48% |
+| Sustainable Living | 2 | 108 | 28.70 | 17.72 | 31.62 | 0.00 | 50.00 | 37.96% | 5.56% |
+| Sustainable Living | 3 | 108 | 29.57 | 17.72 | 32.24 | 0.00 | 54.57 | 37.96% | 5.56% |
+
+</details>
+
+### Stopping and generation work
+
+| BRIGHT domain | Ranking convergence rounds 1 / 2 / 3 | Ranking convergence rounds | Lexical gain rounds 1 / 2 / 3 (replay) | Lexical gain rounds | Semantic novelty rounds 1 / 2 / 3 | Semantic novelty rounds | ThinkQE rounds 1 / 2 / 3 | ThinkQE rounds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Biology | 3 / 66 / 34 | 2.30 (SD 0.52) | 0 / 75 / 28 | **2.27 (SD 0.44)** | 5 / 46 / 52 | 2.46 (SD 0.59) | 0 / 0 / 103 | 3.00 (SD 0.00) |
+| Earth Science | 1 / 83 / 32 | 2.27 (SD 0.46) | 0 / 88 / 28 | **2.24 (SD 0.43)** | 7 / 59 / 50 | 2.37 (SD 0.59) | 0 / 0 / 116 | 3.00 (SD 0.00) |
+| Economics | 4 / 69 / 30 | 2.25 (SD 0.52) | 0 / 86 / 17 | **2.17 (SD 0.37)** | 13 / 54 / 36 | 2.22 (SD 0.65) | 0 / 0 / 103 | 3.00 (SD 0.00) |
+| Psychology | 1 / 72 / 28 | 2.27 (SD 0.46) | 0 / 83 / 18 | **2.18 (SD 0.38)** | 5 / 49 / 47 | 2.42 (SD 0.58) | 0 / 0 / 101 | 3.00 (SD 0.00) |
+| Robotics | 5 / 58 / 38 | 2.33 (SD 0.56) | 0 / 81 / 20 | **2.20 (SD 0.40)** | 5 / 40 / 56 | 2.50 (SD 0.59) | 0 / 0 / 101 | 3.00 (SD 0.00) |
+| Stack Overflow | 6 / 60 / 51 | 2.38 (SD 0.58) | 0 / 98 / 19 | **2.16 (SD 0.37)** | 12 / 47 / 58 | 2.39 (SD 0.67) | 0 / 0 / 117 | 3.00 (SD 0.00) |
+| Sustainable Living | 4 / 73 / 31 | 2.25 (SD 0.51) | 0 / 85 / 23 | **2.21 (SD 0.41)** | 1 / 49 / 58 | 2.53 (SD 0.52) | 0 / 0 / 108 | 3.00 (SD 0.00) |
+| **All queries** | 24 / 481 / 244 | 2.29 (SD 0.52) | 0 / 596 / 153 | **2.20 (SD 0.40)** | 48 / 344 / 357 | 2.41 (SD 0.61) | 0 / 0 / 749 | 3.00 (SD 0.00) |
+
+Ranking convergence stopped **505 of 749 queries (67.4%)** before the cap. It used **1,718 expansion rounds** (3,436 generation samples), **529 fewer rounds (23.54%)** than the fixed three-round budget of 2,247. Stopping-round standard deviations are across queries. Bold marks the fewest mean rounds in each row.
+
+The lexical-gain replay stopped **596 of 749 queries (79.6%)** after round 2. It would use **1,651 expansion rounds** (3,302 generation samples), saving **596 rounds (26.52%)** against the fixed three-round budget.
+
+The semantic-novelty replay stopped **392 of 749 queries (52.3%)** before the cap. It would use **1,807 expansion rounds** (3,614 generation samples), saving **440 rounds (19.58%)** against the fixed three-round budget.
+
+### Threshold replay comparison
+
+All rows use the same fixed-three-round Qwen3.6-27B-FP8 trajectories. Each rule keeps the ranking from its first qualifying checkpoint in rounds 1 or 2. Queries that reach the cap use the round-3 ranking. Savings use the fixed budget of 2,247 expansion rounds, and nDCG@10 weights the seven splits equally. Bold marks the most rounds saved, the highest nDCG@10, and the largest change from baseline among the rows shown.
+
+| Stopping rule | Threshold | Finish R1 / R2 / R3 | Expansion rounds saved | Mean nDCG@10 | Δ vs. fixed 3 rounds |
+|---|---:|---:|---:|---:|---:|
+| Fixed 3 rounds | — | 0 / 0 / 749 | 0 (0.00%) | 38.01 | +0.00 |
+| Ranking convergence | ≥ 0.40 | 230 / 514 / 5 | 974 (43.35%) | 37.59 | -0.42 |
+| Ranking convergence | ≥ 0.50 | 139 / 583 / 27 | 861 (38.32%) | 37.59 | -0.42 |
+| Ranking convergence | ≥ 0.65 | 59 / 616 / 74 | 734 (32.67%) | 37.83 | -0.18 |
+| Ranking convergence | ≥ 0.80 | 19 / 503 / 227 | 541 (24.08%) | 37.72 | -0.29 |
+| Ranking convergence | ≥ 0.90 | 5 / 195 / 549 | 205 (9.12%) | 38.03 | +0.02 |
+| Lexical information gain | ≤ 0.10 | 0 / 0 / 749 | 0 (0.00%) | 38.01 | +0.00 |
+| Lexical information gain | ≤ 0.38 | 0 / 165 / 584 | 165 (7.34%) | 37.96 | -0.05 |
+| Lexical information gain | ≤ 0.50 | 0 / 596 / 153 | 596 (26.52%) | 37.88 | -0.13 |
+| Lexical information gain | ≤ 0.55 | 0 / 697 / 52 | 697 (31.02%) | 37.87 | -0.14 |
+| Semantic novelty | ≤ 0.000 | 5 / 285 / 459 | 295 (13.13%) | **38.06** | **+0.05** |
+| Semantic novelty | ≤ 0.025 | 14 / 299 / 436 | 327 (14.55%) | 38.04 | +0.03 |
+| Semantic novelty | ≤ 0.050 | 48 / 344 / 357 | 440 (19.58%) | 37.99 | -0.02 |
+| Semantic novelty | ≤ 0.075 | 138 / 366 / 245 | 642 (28.57%) | 37.85 | -0.16 |
+| Semantic novelty | ≤ 0.100 | 266 / 327 / 156 | 859 (38.23%) | 37.80 | -0.21 |
+| Semantic novelty | ≤ 0.125 | 368 / 299 / 82 | 1,035 (46.06%) | 37.76 | -0.25 |
+| Semantic novelty | ≤ 0.150 | 461 / 250 / 38 | **1,172 (52.16%)** | 37.52 | -0.49 |
+
+[Ranking sweep](snellius/bright_ranking_convergence/threshold_sweep.csv) · [Lexical sweep](snellius/bright_lexical_gain/threshold_sweep.csv) · [Semantic sweep](snellius/bright_semantic_novelty/threshold_sweep.csv)
+
+![BRIGHT macro nDCG at 10 against mean expansion rounds for fixed budgets and all three replayed stopping rules](assets/bright_effectiveness_vs_expansion_rounds.png)
+
+Each adaptive point uses a threshold replay on the local fixed-round trajectories. The diamonds mark fixed budgets of one, two, and three expansion rounds. [PDF](assets/bright_effectiveness_vs_expansion_rounds.pdf)
+
+### Early-stopping formulas
+
+#### Ranking convergence
+
+Let $R_t$ be the set of document IDs in the top 10 results after round $t$, with $R_0$ taken from the original BM25 query. The Jaccard similarity between two consecutive rounds is
+
+$$
+J_t = \frac{|R_t \cap R_{t-1}|}{|R_t \cup R_{t-1}|}.
+$$
+
+The score measures top-10 membership overlap and ignores rank order within each set. If both sets are empty, the implementation sets $J_t=1$. The production run stops when $J_t \geq 0.80$.
+
+#### Lexical information gain
+
+Let $E_t$ be the set of unique analyzed terms from both expansion samples in round $t$. Let $H_{t-1}=V(q_0)\cup\bigcup_{i=1}^{t-1} E_i$ be the vocabulary from the original query and all previous expansions. The gain is the fraction of the current expansion's IDF weight contributed by new terms.
+
+$$
+G_t =
+\frac{\displaystyle\sum_{w\in E_t\setminus H_{t-1}}\operatorname{IDF}(w)}
+     {\displaystyle\sum_{w\in E_t}\operatorname{IDF}(w)}.
+$$
+
+The implementation uses the Lucene English analyzer and document frequencies from the split's BM25 index. If $N$ is the number of indexed documents with a contents field and $\operatorname{df}(w)$ is the number containing term $w$, then
+
+$$
+\operatorname{IDF}(w)=
+\begin{cases}
+\ln\!\left(1+\dfrac{N-\operatorname{df}(w)+0.5}{\operatorname{df}(w)+0.5}\right),
+& \operatorname{df}(w)>0,\\
+0, & \operatorname{df}(w)=0.
+\end{cases}
+$$
+
+The implementation sets $G_t=0$ when the total IDF weight is zero. It stops when $G_t\leq\tau$, where $\tau=0.10$ in the completed runs.
+
+#### Semantic novelty
+
+Let $H_{t-1}=\bigcup_{i=0}^{t-1}R_i$ be the set of passage IDs from all earlier top-10 lists for the query, including BM25. Let $D_t=R_t\setminus H_{t-1}$ be the newly retrieved passage IDs and $E(d)$ the prebuilt Reason-Embed vector for passage $d$. For each new passage, the score measures its distance from the most similar passage already seen.
+
+$$
+N_t=\frac{1}{|D_t|}\sum_{d\in D_t}
+\left(1-\max_{h\in H_{t-1}}\cos\!\big(E(d),E(h)\big)\right).
+$$
+
+The implementation sets $N_t=0$ when $D_t$ is empty. If there are new passages and the history is empty, the query continues. The replay in the results tables stops when $N_t\leq 0.050$.
+
+All three rules check for an early stop after expansion rounds 1 and 2. A query that reaches round 3 stops at the cap. [Stopping implementation](./adathinkqe.py)
+
+### Lexical information gain on BRIGHT
+
+The gray curves show the seven split distributions. Each colored curve averages the seven split distributions equally at each gain value. Round 0 compares the original query against empty vocabulary history, giving a reference of 1.0 for every split. The dotted line marks the reported cutoff of 0.50.
+
+![Aggregate BRIGHT lexical-gain distributions with gray split curves and colored round means](snellius/bright_lexical_gain/all_splits.png)
+
+[Per-split plots and full threshold sweep](snellius/bright_lexical_gain/README.md)
+
+### Ranking convergence on BRIGHT
+
+This replay applies top-10 Jaccard stopping to the saved **ThinkQE (fixed 3 rounds), Qwen3.6-27B-FP8** rankings. Across the seven splits, mean similarity rose from **0.295** in round 1 to **0.801** in round 2 and **0.881** in round 3. Round 1 compares with BM25. Round 0 is a self-comparison reference at 1.0. The gray curves show individual splits, and each colored curve gives the equal-weight split mean for its round.
+
+![Top-10 Jaccard across BRIGHT, with gray split curves and colored mean curves](snellius/bright_ranking_convergence/all_splits.png)
+
+With two top-10 lists, sharing nine document IDs gives Jaccard $9/11=0.818$, so 0.80 allows one document to change. A threshold of 0.90 requires all ten IDs to match and is equivalent to 1.00 in this replay. These one-seed estimates use the same generation trajectories at every cutoff. The production ranking-convergence runs used a separately generated trajectory, which is why the replay work and scores differ from the production results above.
+
+[Per-split plots and mean similarities](snellius/bright_ranking_convergence/README.md) · [Full threshold sweep by split](snellius/bright_ranking_convergence/threshold_sweep.csv)
+
+### Semantic novelty on BRIGHT
+
+The replay uses the fixed-three-round Qwen3.6-27B-FP8 trajectories and the published **Reason-Embed Qwen3 4B** passage vectors. For each newly retrieved top-10 passage, the score takes one minus its highest cosine similarity to that query's previous top-10 passages. The mean across newly retrieved passages is the stopping score. A round with no new passage IDs scores zero.
+
+Mean novelty across splits fell from **0.138** in round 1 to **0.061** in round 2 and **0.031** in round 3. The gray curves show the individual splits and the colored curves weight each split equally. Round 0 is a zero-valued reference comparing the BM25 top 10 with itself. The dotted line marks the reported cutoff of 0.050.
+
+![Semantic novelty distributions on BRIGHT with gray split curves and colored round means](snellius/bright_semantic_novelty/all_splits.png)
+
+These are replay estimates on one seed. The 0.15 cutoff is the current default. At 0.05, the replay saved 19.58% of expansion rounds with a 0.02-point drop in mean nDCG@10.
+
+[Per-split plots and mean scores](snellius/bright_semantic_novelty/README.md) · [Full threshold sweep by split](snellius/bright_semantic_novelty/threshold_sweep.csv)
+
+### Evaluation and sources
+
+Per-query scores come from `trec_eval -c -q -m ndcg_cut.10` using the working-tree BRIGHT qrels. The inputs are `bm25-aug0_result_retrieval.trec` and `final_result_retrieval.trec` in the ranking-convergence runs and `bm25-aug3_result_retrieval.trec` in the fixed-round runs. The evaluator reproduced every saved domain mean. For scores or stopping rounds $x_i$, population variance is $\sum_i (x_i - \bar{x})^2/n$, and standard deviation is its square root. Here $n$ counts queries in the domain or pooled rows and domains in the macro row. Production stopping rounds come from `adaptive_summary.json`. Replay scores and stopping rounds come from the linked threshold sweeps and the saved per-query round scores. The Psychology run reused saved generations after a Lucene clause-limit failure. [AdaThinkQE outputs](/scratch-shared/araudvee/thinkqe/outputs) · [Fixed-round ThinkQE outputs](/scratch-shared/scur0920/thinkqe/outputs)
+
+The semantic-novelty and lexical-gain table entries are full-domain replays. The earlier smoke jobs were exploratory.
 
 ## Retrieval dynamics
+
+### Qwen3.6 API retrieval dynamics across DL19, DL20 and BRIGHT
+
+The analysis uses seed 0 of the Qwen3.6 API runs already reported above. It covers 43 DL19 queries, 54 DL20 queries, and 749 BRIGHT queries. The analysis averages queries within each TREC split and weights the seven BRIGHT domain means equally. TREC uses grade ≥2 for gold-document counts and 768-dimensional MS MARCO SBERT for passage similarity. BRIGHT uses binary judgments and 2,560-dimensional Reason-Embed passage vectors. Compare cosine-similarity trends within each embedding setup. [DL19 and DL20 methods](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/README.md#5-mathematical-definitions-and-statistical-methodology) · [BRIGHT methods](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_bright/README.md#5-mathematical-definitions-and-statistical-methodology)
+
+| Dataset | Metric | R0 | R1 | R2 | R3 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| DL19 | nDCG@10 | 0.5058 | 0.6591 | 0.6693 | 0.6736 |
+| DL19 | Top-5 overlap | — | 0.5023 | 0.9070 | 0.9442 |
+| DL19 | Lexical novelty | — | 0.9721 | 0.4456 | 0.2767 |
+| DL19 | New gold @1000 | 40.6744 | 8.9767 | 0.4186 | 0.0465 |
+| DL19 | Distinct-ID similarity @5 | — | 0.5595 | 0.6344 | 0.6395 |
+| DL19 | Historical feedback repetition | — | — | 0.0000 | 0.5860 |
+| DL20 | nDCG@10 | 0.4796 | 0.6681 | 0.6651 | 0.6766 |
+| DL20 | Top-5 overlap | — | 0.5259 | 0.9000 | 0.9074 |
+| DL20 | Lexical novelty | — | 0.9703 | 0.4630 | 0.2936 |
+| DL20 | New gold @1000 | 19.0185 | 5.1296 | 0.2778 | 0.1852 |
+| DL20 | Distinct-ID similarity @5 | — | 0.5842 | 0.6680 | 0.6717 |
+| DL20 | Historical feedback repetition | — | — | 0.0000 | 0.5741 |
+| BRIGHT | nDCG@5 | 0.1529 | 0.3497 | 0.3568 | 0.3564 |
+| BRIGHT | nDCG@10 | 0.1720 | 0.3696 | 0.3780 | 0.3782 |
+| BRIGHT | Top-5 overlap | — | 0.3826 | 0.8663 | 0.9157 |
+| BRIGHT | Lexical novelty | — | 0.8751 | 0.4398 | 0.3069 |
+| BRIGHT | New gold @1000 | 3.5552 | 0.9999 | 0.0631 | 0.0165 |
+| BRIGHT | Distinct-ID similarity @5 | — | 0.7928 | 0.8479 | 0.8503 |
+| BRIGHT | Historical feedback repetition | — | — | 0.0000 | 0.4398 |
+
+Top-5 overlap measures the fraction of the raw top five IDs shared with the preceding ranking. Lexical novelty measures the share of distinct expansion terms absent from the earlier vocabulary. New gold at 1,000 counts relevant passages first seen at that depth. Distinct-ID similarity excludes identical IDs from the cross-round cosine average. Historical feedback repetition measures previously seen text among accepted feedback slots.
+
+![Qwen3.6 API retrieval dynamics on DL19, DL20 and BRIGHT, with confidence intervals](assets/qwen36_api_retrieval_dynamics.png)
+
+Error bars are pointwise 95% query-bootstrap confidence intervals. [Source figure](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/main/retrieval_dynamics_combined.png) · [PDF](assets/qwen36_api_retrieval_dynamics.pdf) · [Figure values](/scratch-shared/scur0915/retrieval_analysis/publication_figures_final/retrieval_dynamics_combined.csv)
+
+<details>
+<summary>Individual panels and supplementary figures</summary>
+
+**Individual panels**
+
+[Top-5 overlap](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/main/a_overlap.png) · [Lexical novelty](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/main/b_lexical_novelty.png) · [New gold at 1000](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/main/c_new_gold.png) · [Historical feedback repetition](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/main/d_context_repetition_rate.png) · [TREC distinct-ID similarity](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/main/e_cross_distinct_ids.png) · [BRIGHT distinct-ID similarity](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/main/f_cross_distinct_ids.png) · [nDCG@10](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/main/g_ndcg_at_10.png)
+
+**Supplementary figures**
+
+[Semantic similarity](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/supplementary/01_semantic_similarity.png) · [Retrieval convergence](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/supplementary/02_retrieval_convergence.png) · [Gold-document reachability](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/supplementary/03_gold_reachability.png) · [Gold-document discovery](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/supplementary/04_gold_document_discovery.png) · [Feedback filtering and redundancy](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/supplementary/05_context_redundancy.png) · [Lexical novelty and query accumulation](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/supplementary/06_query_expansion.png) · [Official retrieval effectiveness](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/supplementary/07_retrieval_performance.png) · [Convergence and future nDCG gain](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/supplementary/08_future_ndcg_gain.png) · [Convergence and future gold discovery at 5](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/supplementary/08_future_new_gold_at_5.png) · [Convergence and future gold discovery at 1000](https://github.com/damidirad/Think_QE_IR2/blob/f61bdc6868e589304ea935273cf60025afd438c3/retrieval_dynamics_comp/figures/supplementary/08_future_new_gold_at_1000.png)
+
+</details>
+
+#### Paired retrieval effectiveness
+
+Changes in nDCG@10 below use the 0–1 scale. The analysis uses 10,000 resamples for pointwise percentile confidence intervals and paired two-sided sign-flip permutation tests, with Holm correction within the configured families. BRIGHT resamples queries within domains and retains equal domain weights. The paired effect sizes shown for TREC are Cohen’s paired d_z.
+
+| Dataset | Rounds | Mean nDCG@10 change | 95% CI | Paired d_z | Holm p |
+| --- | --- | ---: | ---: | ---: | ---: |
+| DL19 | R0→R1 | +0.15329 | [+0.10283, +0.20943] | 0.84417 | 0.00080 |
+| DL19 | R1→R2 | +0.01021 | [-0.00233, +0.02315] | 0.23780 | 0.49475 |
+| DL19 | R2→R3 | +0.00429 | [-0.00137, +0.01049] | 0.21297 | 0.51475 |
+| DL19 | R0→R3 | +0.16779 | [+0.11382, +0.22556] | 0.88650 | 0.00080 |
+| DL20 | R0→R1 | +0.18847 | [+0.13073, +0.24580] | 0.87481 | 0.00080 |
+| DL20 | R1→R2 | -0.00299 | [-0.01978, +0.01396] | -0.04726 | 0.81492 |
+| DL20 | R2→R3 | +0.01144 | [+0.00312, +0.02038] | 0.35593 | 0.03840 |
+| DL20 | R0→R3 | +0.19693 | [+0.13578, +0.25836] | 0.84883 | 0.00080 |
+| BRIGHT | R0→R1 | +0.19758 | [+0.17879, +0.21644] | — | 0.00080 |
+| BRIGHT | R1→R2 | +0.00836 | [+0.00195, +0.01471] | — | 0.05159 |
+| BRIGHT | R2→R3 | +0.00025 | [-0.00452, +0.00463] | — | 1.00000 |
+| BRIGHT | R0→R3 | +0.20620 | [+0.18642, +0.22646] | — | 0.00080 |
+
+Across BRIGHT domains, 22.47% of queries improved from R1 to R2, 15.07% declined, and 62.46% stayed unchanged on average. For R2→R3, the corresponding macro rates were 14.23%, 13.38%, and 72.38%. No next-round association survived the Holm correction across 130 valid TREC and 66 valid BRIGHT exploratory tests. [TREC correlations](/scratch-shared/scur0915/retrieval_analysis/convergence_future_gains/20261209_145838_213060/spearman_correlations.csv) · [BRIGHT correlations](/scratch-shared/scur0915/retrieval_analysis_bright/bright_Qwen3.6_standard_k5_s0_r0-1-2-3/convergence_future_gains/20261209_143716_384821/spearman_correlations.csv) · [BRIGHT outcomes by domain](/scratch-shared/scur0915/retrieval_analysis_bright/bright_Qwen3.6_standard_k5_s0_r0-1-2-3/convergence_future_gains/20261209_143716_384821/future_outcomes_per_domain.csv)
+
+DL official nDCG@10 reproduced all eight saved dataset-round aggregates. BRIGHT passed all 112 initial metric checks and all 28 official nDCG checks. Text-based filter reconstruction matched all 291 TREC and 2,247 BRIGHT feedback events measured by the reconstruction. BRIGHT’s ID-only reconstruction matched 2,144 events. These validations cover recorded scores and feedback selection. [DL official evaluation checks](/scratch-shared/scur0915/retrieval_analysis/official_ndcg/20261209_145424_242294/performance_validation.csv) · [BRIGHT official evaluation checks](/scratch-shared/scur0915/retrieval_analysis_bright/bright_Qwen3.6_standard_k5_s0_r0-1-2-3/statistical_analysis/20261208_184829_475732/performance_validation.csv) · [BRIGHT filter validation](/scratch-shared/scur0915/retrieval_analysis_bright/bright_Qwen3.6_standard_k5_s0_r0-1-2-3/filtering_reconstruction_validation)
+
+<details>
+<summary>DL19 and DL20 detailed retrieval-dynamics tables</summary>
+
+**Official retrieval effectiveness**
+
+| dataset | cutoff | metric | R0 | R1 | R2 | R3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| dl19 | 5.0 | ndcg_at_5 | 0.5278 [0.4466, 0.6105] | 0.6846 [0.6081, 0.7570] | 0.6882 [0.6076, 0.7641] | 0.6877 [0.6087, 0.7626] |
+| dl19 | 10.0 | ndcg_at_10 | 0.5058 [0.4282, 0.5800] | 0.6591 [0.5878, 0.7282] | 0.6693 [0.5943, 0.7421] | 0.6736 [0.5991, 0.7446] |
+| dl20 | 5.0 | ndcg_at_5 | 0.5067 [0.4337, 0.5797] | 0.6932 [0.6266, 0.7575] | 0.7022 [0.6365, 0.7648] | 0.7145 [0.6501, 0.7757] |
+| dl20 | 10.0 | ndcg_at_10 | 0.4796 [0.4094, 0.5477] | 0.6681 [0.6040, 0.7279] | 0.6651 [0.6025, 0.7243] | 0.6766 [0.6149, 0.7332] |
+
+**Paired effectiveness comparisons**
+
+| dataset | metric | round_a | round_b | mean_difference | difference_ci_lower | difference_ci_upper | cohens_dz | p_value | p_value_holm |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| dl19 | ndcg_at_5 | 0 | 1 | 0.15677 | 0.09815 | 0.22429 | 0.74337 | 0.0001 | 0.0008 |
+| dl19 | ndcg_at_5 | 1 | 2 | 0.00362 | -0.01409 | 0.02197 | 0.0612 | 0.70273 | 1.0 |
+| dl19 | ndcg_at_5 | 2 | 3 | -0.00051 | -0.01008 | 0.00995 | -0.0153 | 0.92671 | 1.0 |
+| dl19 | ndcg_at_5 | 0 | 3 | 0.15988 | 0.0959 | 0.23105 | 0.70065 | 0.0001 | 0.0008 |
+| dl19 | ndcg_at_10 | 0 | 1 | 0.15329 | 0.10283 | 0.20943 | 0.84417 | 0.0001 | 0.0008 |
+| dl19 | ndcg_at_10 | 1 | 2 | 0.01021 | -0.00233 | 0.02315 | 0.2378 | 0.12369 | 0.49475 |
+| dl19 | ndcg_at_10 | 2 | 3 | 0.00429 | -0.00137 | 0.01049 | 0.21297 | 0.17158 | 0.51475 |
+| dl19 | ndcg_at_10 | 0 | 3 | 0.16779 | 0.11382 | 0.22556 | 0.8865 | 0.0001 | 0.0008 |
+| dl20 | ndcg_at_5 | 0 | 1 | 0.18657 | 0.11668 | 0.25577 | 0.72343 | 0.0001 | 0.0008 |
+| dl20 | ndcg_at_5 | 1 | 2 | 0.00896 | -0.0109 | 0.02997 | 0.11518 | 0.40746 | 0.81492 |
+| dl20 | ndcg_at_5 | 2 | 3 | 0.01228 | -0.00184 | 0.02703 | 0.22508 | 0.11009 | 0.33027 |
+| dl20 | ndcg_at_5 | 0 | 3 | 0.20781 | 0.13794 | 0.27944 | 0.77925 | 0.0001 | 0.0008 |
+| dl20 | ndcg_at_10 | 0 | 1 | 0.18847 | 0.13073 | 0.2458 | 0.87481 | 0.0001 | 0.0008 |
+| dl20 | ndcg_at_10 | 1 | 2 | -0.00299 | -0.01978 | 0.01396 | -0.04726 | 0.72673 | 0.81492 |
+| dl20 | ndcg_at_10 | 2 | 3 | 0.01144 | 0.00312 | 0.02038 | 0.35593 | 0.0096 | 0.0384 |
+| dl20 | ndcg_at_10 | 0 | 3 | 0.19693 | 0.13578 | 0.25836 | 0.84883 | 0.0001 | 0.0008 |
+
+**Future-gain associations for DL19**
+
+| dataset | current_round | feature | outcome | n_valid_queries | spearman_rho | ci_lower | ci_upper | p_value | p_value_holm |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| dl19 | 2 | cross_distinct_ids | future_ndcg_gain | 43 | -0.30877 | -0.55158 | -0.01174 | 0.0458 | 1.0 |
+| dl19 | 2 | cross_similarity | future_ndcg_gain | 43 | -0.30862 | -0.55451 | -0.01242 | 0.0485 | 1.0 |
+| dl19 | 1 | new_expansion_terms | future_new_gold_at_5 | 43 | -0.29159 | -0.55417 | 0.0171 | 0.05679 | 1.0 |
+| dl19 | 2 | within_similarity | future_ndcg_gain | 43 | -0.288 | -0.53263 | 0.00016 | 0.06479 | 1.0 |
+| dl19 | 1 | lexical_novelty | future_new_gold_at_5 | 43 | -0.28486 | -0.55611 | 0.03752 | 0.07059 | 1.0 |
+| dl19 | 2 | inspected_candidates | future_new_gold_at_1000 | 43 | -0.2493 | -0.44617 | -0.06984 | 0.14469 | 1.0 |
+| dl19 | 2 | rejection_rate | future_new_gold_at_1000 | 43 | -0.2493 | -0.44737 | -0.06986 | 0.14729 | 1.0 |
+| dl19 | 1 | bm25_previous_round_jaccard | future_new_gold_at_5 | 43 | 0.2271 | -0.124 | 0.52847 | 0.14039 | 1.0 |
+| dl19 | 2 | lexical_novelty | future_new_gold_at_1000 | 43 | -0.22247 | -0.39398 | -0.11198 | 0.17088 | 1.0 |
+| dl19 | 2 | overlap | future_new_gold_at_5 | 43 | 0.2174 | 0.11066 | 0.34749 | 0.27477 | 1.0 |
+
+**Future-gain associations for DL20**
+
+| dataset | current_round | feature | outcome | n_valid_queries | spearman_rho | ci_lower | ci_upper | p_value | p_value_holm |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| dl20 | 2 | semantic_novelty | future_new_gold_at_5 | 24 | -0.31851 | -0.58691 | 0.04368 | 0.14519 | 1.0 |
+| dl20 | 1 | semantic_novelty | future_new_gold_at_1000 | 49 | 0.24661 | -0.05997 | 0.49844 | 0.08869 | 1.0 |
+| dl20 | 1 | cross_similarity | future_new_gold_at_1000 | 54 | -0.23821 | -0.44928 | 0.00478 | 0.08589 | 1.0 |
+| dl20 | 2 | lexical_novelty | future_new_gold_at_1000 | 54 | -0.23723 | -0.4086 | -0.03614 | 0.08219 | 1.0 |
+| dl20 | 1 | overlap | future_new_gold_at_1000 | 54 | -0.22997 | -0.46303 | 0.05261 | 0.09929 | 1.0 |
+| dl20 | 1 | new_documents | future_new_gold_at_1000 | 54 | 0.22997 | -0.04158 | 0.46383 | 0.09929 | 1.0 |
+| dl20 | 2 | bm25_previous_round_jaccard | future_new_gold_at_1000 | 54 | 0.22859 | 0.03007 | 0.40791 | 0.09989 | 1.0 |
+| dl20 | 1 | cross_distinct_ids | future_new_gold_at_1000 | 54 | -0.22185 | -0.42962 | 0.01974 | 0.10669 | 1.0 |
+| dl20 | 1 | within_similarity | future_new_gold_at_1000 | 54 | -0.21426 | -0.4226 | 0.02321 | 0.11739 | 1.0 |
+| dl20 | 2 | new_documents | future_new_gold_at_1000 | 54 | 0.21261 | -0.05401 | 0.4298 | 0.14219 | 1.0 |
+
+**Raw ranking similarity**
+
+| dataset | cutoff | metric | R0 | R1 | R2 | R3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| dl19 | 5.0 | cross_distinct_ids | - | 0.5595 [0.5140, 0.6036] | 0.6344 [0.5896, 0.6794] | 0.6395 [0.5935, 0.6830] |
+| dl19 | 5.0 | cross_similarity | - | 0.6026 [0.5608, 0.6432] | 0.7010 [0.6655, 0.7369] | 0.7072 [0.6685, 0.7440] |
+| dl19 | 5.0 | gold_hits | 2.3953 [1.9302, 2.8605] | 3.1163 [2.6279, 3.5814] | 3.1163 [2.6047, 3.6047] | 3.1395 [2.6279, 3.6047] |
+| dl19 | 5.0 | gold_recall_at_5 | 0.1137 [0.0702, 0.1709] | 0.1554 [0.1040, 0.2191] | 0.1554 [0.1022, 0.2180] | 0.1616 [0.1061, 0.2272] |
+| dl19 | 5.0 | gold_similarity | 0.4762 [0.4331, 0.5179] | 0.5363 [0.4942, 0.5750] | 0.5356 [0.4925, 0.5748] | 0.5363 [0.4944, 0.5738] |
+| dl19 | 5.0 | new_documents | 5.0000 [5.0000, 5.0000] | 2.4884 [2.0698, 2.9070] | 0.3721 [0.2093, 0.5581] | 0.1628 [0.0465, 0.3023] |
+| dl19 | 5.0 | overlap | - | 0.5023 [0.4186, 0.5860] | 0.9070 [0.8698, 0.9442] | 0.9442 [0.9116, 0.9721] |
+| dl19 | 5.0 | precision_at_5 | 0.4791 [0.3860, 0.5721] | 0.6233 [0.5256, 0.7163] | 0.6233 [0.5209, 0.7209] | 0.6279 [0.5256, 0.7256] |
+| dl19 | 5.0 | semantic_novelty | - | 0.3018 [0.2601, 0.3471] | 0.2707 [0.2195, 0.3233] | 0.3005 [0.1884, 0.4378] |
+| dl19 | 5.0 | within_similarity | 0.5648 [0.5143, 0.6130] | 0.6373 [0.5914, 0.6827] | 0.6393 [0.5928, 0.6844] | 0.6404 [0.5950, 0.6832] |
+| dl20 | 5.0 | cross_distinct_ids | - | 0.5842 [0.5399, 0.6294] | 0.6680 [0.6327, 0.7029] | 0.6717 [0.6352, 0.7072] |
+| dl20 | 5.0 | cross_similarity | - | 0.6248 [0.5839, 0.6652] | 0.7271 [0.6972, 0.7558] | 0.7312 [0.7007, 0.7598] |
+| dl20 | 5.0 | gold_hits | 2.1481 [1.7037, 2.6111] | 3.0926 [2.6481, 3.5185] | 3.1481 [2.7037, 3.5741] | 3.2222 [2.7963, 3.6296] |
+| dl20 | 5.0 | gold_recall_at_5 | 0.1580 [0.1108, 0.2109] | 0.2372 [0.1798, 0.3004] | 0.2427 [0.1809, 0.3099] | 0.2516 [0.1916, 0.3173] |
+| dl20 | 5.0 | gold_similarity | 0.4991 [0.4584, 0.5391] | 0.5607 [0.5245, 0.5960] | 0.5600 [0.5219, 0.5962] | 0.5613 [0.5254, 0.5970] |
+| dl20 | 5.0 | new_documents | 5.0000 [5.0000, 5.0000] | 2.3704 [2.0000, 2.7222] | 0.4630 [0.3329, 0.6111] | 0.2963 [0.1481, 0.4630] |
+| dl20 | 5.0 | overlap | - | 0.5259 [0.4519, 0.5963] | 0.9000 [0.8704, 0.9296] | 0.9074 [0.8741, 0.9370] |
+| dl20 | 5.0 | precision_at_5 | 0.4296 [0.3407, 0.5185] | 0.6185 [0.5296, 0.7037] | 0.6296 [0.5444, 0.7148] | 0.6444 [0.5593, 0.7259] |
+| dl20 | 5.0 | semantic_novelty | - | 0.2820 [0.2495, 0.3153] | 0.2331 [0.1664, 0.3043] | 0.2615 [0.1964, 0.3209] |
+| dl20 | 5.0 | within_similarity | 0.5684 [0.5198, 0.6156] | 0.6672 [0.6305, 0.7035] | 0.6740 [0.6385, 0.7090] | 0.6741 [0.6357, 0.7111] |
+
+**Lexical novelty and accumulation**
+
+| dataset | cutoff | metric | R1 | R2 | R3 |
+| --- | --- | --- | --- | --- | --- |
+| dl19 | - | bm25_new_terms | 194.6744 [171.8140, 218.1628] | 101.2326 [87.2791, 116.1860] | 59.9535 [49.9535, 70.8843] |
+| dl19 | - | bm25_previous_round_jaccard | 0.0329 [0.0271, 0.0395] | 0.6670 [0.6421, 0.6915] | 0.8390 [0.8215, 0.8565] |
+| dl19 | - | bm25_query_words | 603.1163 [523.6744, 687.6983] | 1297.5814 [1133.6721, 1470.0983] | 1954.2558 [1702.0459, 2223.5860] |
+| dl19 | - | bm25_removed_terms | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] |
+| dl19 | - | bm25_unique_terms | 200.0698 [176.6273, 224.2558] | 301.3023 [267.4419, 335.2576] | 361.2558 [319.4884, 405.6988] |
+| dl19 | - | expansion_words | 455.2326 [394.6738, 518.8448] | 520.6977 [452.4186, 589.8390] | 492.9767 [416.5105, 574.8395] |
+| dl19 | - | lexical_novelty | 0.9721 [0.9660, 0.9774] | 0.4456 [0.4204, 0.4703] | 0.2767 [0.2519, 0.3016] |
+| dl19 | - | new_expansion_terms | 194.6744 [172.0698, 218.4192] | 101.2326 [87.2326, 116.2797] | 59.9535 [49.5116, 71.1169] |
+| dl19 | - | original_query_jaccard | 0.0277 [0.0225, 0.0336] | 0.0250 [0.0200, 0.0307] | 0.0270 [0.0215, 0.0332] |
+| dl19 | - | previous_expansion_jaccard | - | 0.4098 [0.3910, 0.4281] | 0.4270 [0.4073, 0.4454] |
+| dl19 | - | repeated_expansion_terms | 4.5116 [4.0465, 4.9535] | 121.9535 [108.0000, 136.0471] | 147.9535 [129.5116, 167.5122] |
+| dl19 | - | unique_expansion_terms | 199.1860 [175.9302, 223.4419] | 223.1860 [197.7442, 249.9541] | 207.9070 [181.1860, 236.8843] |
+| dl20 | - | bm25_new_terms | 177.2037 [157.3514, 197.8148] | 88.6296 [76.9806, 101.3519] | 53.0370 [45.8514, 60.5370] |
+| dl20 | - | bm25_previous_round_jaccard | 0.0396 [0.0336, 0.0462] | 0.6737 [0.6441, 0.7025] | 0.8358 [0.8184, 0.8526] |
+| dl20 | - | bm25_query_words | 512.5370 [449.4241, 576.9838] | 1072.8519 [947.2940, 1207.2810] | 1576.7778 [1391.0296, 1762.8912] |
+| dl20 | - | bm25_removed_terms | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] |
+| dl20 | - | bm25_unique_terms | 183.2037 [163.6847, 204.0185] | 271.8333 [244.2958, 299.7417] | 324.8704 [294.4806, 356.1852] |
+| dl20 | - | expansion_words | 387.5556 [341.1292, 436.2968] | 421.5000 [366.0731, 480.9264] | 379.3889 [334.4620, 425.4083] |
+| dl20 | - | lexical_novelty | 0.9703 [0.9653, 0.9750] | 0.4630 [0.4333, 0.4921] | 0.2936 [0.2694, 0.3180] |
+| dl20 | - | new_expansion_terms | 177.2037 [157.9259, 197.5750] | 88.6296 [76.8144, 101.3148] | 53.0370 [46.0000, 60.6856] |
+| dl20 | - | original_query_jaccard | 0.0293 [0.0247, 0.0341] | 0.0275 [0.0232, 0.0319] | 0.0299 [0.0250, 0.0352] |
+| dl20 | - | previous_expansion_jaccard | - | 0.3679 [0.3497, 0.3866] | 0.3975 [0.3806, 0.4145] |
+| dl20 | - | repeated_expansion_terms | 4.5185 [3.9444, 5.0926] | 100.8519 [89.1481, 113.0560] | 124.9074 [112.0736, 137.8889] |
+| dl20 | - | unique_expansion_terms | 181.7222 [162.0556, 201.9269] | 189.4815 [169.0926, 211.3333] | 177.9444 [160.3148, 196.1296] |
+
+**Gold-document reachability**
+
+| dataset | cutoff | metric | R0 | R1 | R2 | R3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| dl19 | 5.0 | cumulative_gold | 2.3953 [1.9302, 2.8605] | 4.0000 [3.3023, 4.7209] | 4.2791 [3.5116, 5.0930] | 4.3488 [3.5581, 5.1860] |
+| dl19 | 5.0 | cumulative_recall | 0.1137 [0.0707, 0.1708] | 0.1787 [0.1223, 0.2440] | 0.1926 [0.1325, 0.2623] | 0.2005 [0.1385, 0.2733] |
+| dl19 | 5.0 | current_gold | 2.3953 [1.9302, 2.8605] | 3.1163 [2.6279, 3.6047] | 3.1163 [2.6047, 3.6047] | 3.1395 [2.6279, 3.6279] |
+| dl19 | 5.0 | lost_gold | 0.0000 [0.0000, 0.0000] | 0.8837 [0.5581, 1.2558] | 0.3023 [0.1395, 0.4884] | 0.1395 [0.0465, 0.2558] |
+| dl19 | 5.0 | new_gold | 2.3953 [1.9535, 2.8605] | 1.6047 [1.1628, 2.0698] | 0.2791 [0.1395, 0.4419] | 0.0698 [0.0000, 0.1628] |
+| dl19 | 5.0 | recall | 0.1137 [0.0700, 0.1709] | 0.1554 [0.1035, 0.2171] | 0.1554 [0.1016, 0.2190] | 0.1616 [0.1059, 0.2271] |
+| dl19 | 5.0 | recovered_gold | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0233 [0.0000, 0.0698] | 0.0930 [0.0233, 0.1860] |
+| dl19 | 5.0 | retained_gold | 0.0000 [0.0000, 0.0000] | 1.5116 [1.1395, 1.8837] | 2.8140 [2.3721, 3.2558] | 2.9767 [2.5116, 3.4192] |
+| dl19 | 10.0 | cumulative_gold | 4.1163 [3.3023, 4.9535] | 6.5581 [5.3721, 7.7907] | 6.7674 [5.5116, 8.0698] | 6.9070 [5.6512, 8.3023] |
+| dl19 | 10.0 | cumulative_recall | 0.1751 [0.1189, 0.2400] | 0.2636 [0.2000, 0.3345] | 0.2757 [0.2088, 0.3498] | 0.2796 [0.2122, 0.3545] |
+| dl19 | 10.0 | current_gold | 4.1163 [3.3023, 4.9767] | 5.5116 [4.6047, 6.4186] | 5.5581 [4.6047, 6.4884] | 5.6512 [4.7674, 6.5581] |
+| dl19 | 10.0 | lost_gold | 0.0000 [0.0000, 0.0000] | 1.0465 [0.6512, 1.5116] | 0.3256 [0.1163, 0.6279] | 0.1628 [0.0465, 0.3023] |
+| dl19 | 10.0 | new_gold | 4.1163 [3.3023, 5.0000] | 2.4419 [1.7907, 3.1628] | 0.2093 [0.0698, 0.3953] | 0.1395 [0.0465, 0.2558] |
+| dl19 | 10.0 | recall | 0.1751 [0.1192, 0.2412] | 0.2358 [0.1724, 0.3061] | 0.2455 [0.1773, 0.3204] | 0.2501 [0.1816, 0.3262] |
+| dl19 | 10.0 | recovered_gold | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.1628 [0.0233, 0.3488] | 0.1163 [0.0233, 0.2326] |
+| dl19 | 10.0 | retained_gold | 0.0000 [0.0000, 0.0000] | 3.0698 [2.4186, 3.7442] | 5.1860 [4.3023, 6.0930] | 5.3953 [4.5116, 6.2791] |
+| dl19 | 100.0 | cumulative_gold | 19.6744 [13.5116, 26.9070] | 27.6047 [19.6047, 36.4419] | 28.0698 [19.9302, 37.3494] | 28.3488 [20.0924, 37.5581] |
+| dl19 | 100.0 | cumulative_recall | 0.4910 [0.3993, 0.5844] | 0.6466 [0.5611, 0.7300] | 0.6514 [0.5662, 0.7343] | 0.6540 [0.5686, 0.7379] |
+| dl19 | 100.0 | current_gold | 19.6744 [13.5110, 26.8378] | 26.1628 [18.8599, 34.3256] | 26.3023 [18.9070, 34.7907] | 26.3488 [18.8372, 34.6279] |
+| dl19 | 100.0 | lost_gold | 0.0000 [0.0000, 0.0000] | 1.4419 [0.6977, 2.2791] | 0.7209 [0.4186, 1.0698] | 0.3721 [0.1395, 0.6744] |
+| dl19 | 100.0 | new_gold | 19.6744 [13.3483, 26.8140] | 7.9302 [5.1163, 11.0698] | 0.4651 [0.2093, 0.7674] | 0.2791 [0.1163, 0.4884] |
+| dl19 | 100.0 | recall | 0.4910 [0.4005, 0.5842] | 0.6318 [0.5433, 0.7204] | 0.6300 [0.5425, 0.7183] | 0.6257 [0.5393, 0.7093] |
+| dl19 | 100.0 | recovered_gold | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.3953 [0.1163, 0.7442] | 0.1395 [0.0465, 0.2558] |
+| dl19 | 100.0 | retained_gold | 0.0000 [0.0000, 0.0000] | 18.2326 [12.6512, 24.6977] | 25.4419 [18.1163, 33.6047] | 25.9302 [18.6512, 34.1634] |
+| dl19 | 1000.0 | cumulative_gold | 40.6744 [26.8134, 56.9767] | 49.6512 [33.9302, 67.8140] | 50.0698 [34.0459, 67.6047] | 50.1163 [34.4878, 67.7448] |
+| dl19 | 1000.0 | cumulative_recall | 0.7501 [0.6619, 0.8325] | 0.8956 [0.8344, 0.9462] | 0.9021 [0.8425, 0.9507] | 0.9025 [0.8431, 0.9524] |
+| dl19 | 1000.0 | current_gold | 40.6744 [26.9767, 56.6523] | 48.9535 [33.2087, 66.4419] | 49.2791 [33.4174, 66.8384] | 49.1163 [33.6047, 66.3023] |
+| dl19 | 1000.0 | lost_gold | 0.0000 [0.0000, 0.0000] | 0.6977 [0.0465, 1.6279] | 0.4651 [0.1163, 0.9767] | 0.3256 [0.0698, 0.6512] |
+| dl19 | 1000.0 | new_gold | 40.6744 [26.3256, 56.4419] | 8.9767 [4.1622, 15.6285] | 0.4186 [0.1628, 0.7209] | 0.0465 [0.0000, 0.1163] |
+| dl19 | 1000.0 | recall | 0.7501 [0.6619, 0.8336] | 0.8871 [0.8272, 0.9391] | 0.8906 [0.8292, 0.9409] | 0.8895 [0.8290, 0.9405] |
+| dl19 | 1000.0 | recovered_gold | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.3721 [0.0000, 0.9767] | 0.1163 [0.0233, 0.2093] |
+| dl19 | 1000.0 | retained_gold | 0.0000 [0.0000, 0.0000] | 39.9767 [26.3488, 55.7907] | 48.4884 [33.0924, 65.9302] | 48.9535 [33.4180, 66.2337] |
+| dl20 | 5.0 | cumulative_gold | 2.1481 [1.7037, 2.5926] | 3.6296 [3.0926, 4.1852] | 3.9259 [3.3519, 4.5185] | 4.0926 [3.5185, 4.6852] |
+| dl20 | 5.0 | cumulative_recall | 0.1580 [0.1116, 0.2108] | 0.2618 [0.2014, 0.3253] | 0.2770 [0.2153, 0.3414] | 0.2877 [0.2264, 0.3534] |
+| dl20 | 5.0 | current_gold | 2.1481 [1.7037, 2.5926] | 3.0926 [2.6481, 3.5185] | 3.1481 [2.7222, 3.5741] | 3.2222 [2.7963, 3.6481] |
+| dl20 | 5.0 | lost_gold | 0.0000 [0.0000, 0.0000] | 0.5370 [0.3333, 0.7778] | 0.2593 [0.1481, 0.3889] | 0.2037 [0.0926, 0.3148] |
+| dl20 | 5.0 | new_gold | 2.1481 [1.7222, 2.5926] | 1.4815 [1.1481, 1.8333] | 0.2963 [0.1852, 0.4259] | 0.1667 [0.0556, 0.2778] |
+| dl20 | 5.0 | recall | 0.1580 [0.1099, 0.2094] | 0.2372 [0.1792, 0.3008] | 0.2427 [0.1816, 0.3082] | 0.2516 [0.1923, 0.3158] |
+| dl20 | 5.0 | recovered_gold | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0185 [0.0000, 0.0556] | 0.1111 [0.0370, 0.2037] |
+| dl20 | 5.0 | retained_gold | 0.0000 [0.0000, 0.0000] | 1.6111 [1.2778, 1.9630] | 2.8333 [2.4259, 3.2222] | 2.9444 [2.5370, 3.3704] |
+| dl20 | 10.0 | cumulative_gold | 3.5000 [2.8148, 4.2037] | 5.5185 [4.7037, 6.3519] | 5.7963 [4.9630, 6.6852] | 5.8704 [5.0185, 6.7407] |
+| dl20 | 10.0 | cumulative_recall | 0.2467 [0.1830, 0.3188] | 0.3675 [0.2928, 0.4451] | 0.3824 [0.3079, 0.4584] | 0.3855 [0.3106, 0.4661] |
+| dl20 | 10.0 | current_gold | 3.5000 [2.8148, 4.2222] | 5.1296 [4.3889, 5.8889] | 5.0185 [4.2593, 5.7593] | 5.1111 [4.3519, 5.8704] |
+| dl20 | 10.0 | lost_gold | 0.0000 [0.0000, 0.0000] | 0.3889 [0.1667, 0.6296] | 0.4074 [0.2407, 0.5741] | 0.0556 [0.0000, 0.1481] |
+| dl20 | 10.0 | new_gold | 3.5000 [2.7963, 4.2222] | 2.0185 [1.5370, 2.5000] | 0.2778 [0.1481, 0.4259] | 0.0741 [0.0185, 0.1481] |
+| dl20 | 10.0 | recall | 0.2467 [0.1808, 0.3193] | 0.3564 [0.2807, 0.4399] | 0.3453 [0.2745, 0.4219] | 0.3499 [0.2776, 0.4257] |
+| dl20 | 10.0 | recovered_gold | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0185 [0.0000, 0.0556] | 0.0741 [0.0185, 0.1481] |
+| dl20 | 10.0 | retained_gold | 0.0000 [0.0000, 0.0000] | 3.1111 [2.4815, 3.7778] | 4.7222 [4.0185, 5.4630] | 4.9630 [4.2222, 5.7037] |
+| dl20 | 100.0 | cumulative_gold | 11.3519 [8.7778, 14.1486] | 16.0556 [12.7037, 19.6852] | 16.3889 [12.9074, 20.2037] | 16.5370 [13.0185, 20.2412] |
+| dl20 | 100.0 | cumulative_recall | 0.5599 [0.4683, 0.6490] | 0.7339 [0.6515, 0.8103] | 0.7398 [0.6613, 0.8162] | 0.7418 [0.6604, 0.8181] |
+| dl20 | 100.0 | current_gold | 11.3519 [8.8144, 14.1481] | 15.6296 [12.2963, 19.1671] | 15.7407 [12.3704, 19.3889] | 15.7037 [12.3514, 19.2597] |
+| dl20 | 100.0 | lost_gold | 0.0000 [0.0000, 0.0000] | 0.4259 [0.1481, 0.7778] | 0.2963 [0.1111, 0.5185] | 0.2407 [0.1111, 0.4074] |
+| dl20 | 100.0 | new_gold | 11.3519 [8.8333, 14.1667] | 4.7037 [2.9074, 6.7593] | 0.3333 [0.1296, 0.5741] | 0.1481 [0.0185, 0.3333] |
+| dl20 | 100.0 | recall | 0.5599 [0.4672, 0.6512] | 0.7239 [0.6409, 0.8018] | 0.7262 [0.6436, 0.8042] | 0.7166 [0.6338, 0.7944] |
+| dl20 | 100.0 | recovered_gold | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0741 [0.0000, 0.1667] | 0.0556 [0.0000, 0.1296] |
+| dl20 | 100.0 | retained_gold | 0.0000 [0.0000, 0.0000] | 10.9259 [8.4815, 13.5926] | 15.3333 [12.2032, 18.8889] | 15.5000 [12.2032, 19.0185] |
+| dl20 | 1000.0 | cumulative_gold | 19.0185 [14.3889, 24.0185] | 24.1481 [18.3704, 30.3894] | 24.4259 [18.4995, 30.7778] | 24.6111 [18.6667, 31.0005] |
+| dl20 | 1000.0 | cumulative_recall | 0.7863 [0.7100, 0.8581] | 0.8908 [0.8356, 0.9377] | 0.8953 [0.8429, 0.9408] | 0.8977 [0.8441, 0.9431] |
+| dl20 | 1000.0 | current_gold | 19.0185 [14.4815, 24.1111] | 24.0185 [18.3148, 30.3148] | 23.9630 [18.2222, 30.0741] | 24.1111 [18.2032, 30.5926] |
+| dl20 | 1000.0 | lost_gold | 0.0000 [0.0000, 0.0000] | 0.1296 [0.0185, 0.2778] | 0.3519 [0.0370, 0.8889] | 0.0926 [0.0000, 0.2222] |
+| dl20 | 1000.0 | new_gold | 19.0185 [14.3889, 24.1296] | 5.1296 [2.2593, 8.8704] | 0.2778 [0.0926, 0.5005] | 0.1852 [0.0370, 0.4259] |
+| dl20 | 1000.0 | recall | 0.7863 [0.7079, 0.8575] | 0.8824 [0.8269, 0.9298] | 0.8849 [0.8261, 0.9344] | 0.8867 [0.8295, 0.9355] |
+| dl20 | 1000.0 | recovered_gold | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 0.0185 [0.0000, 0.0556] | 0.0556 [0.0000, 0.1667] |
+| dl20 | 1000.0 | retained_gold | 0.0000 [0.0000, 0.0000] | 18.8889 [14.2037, 23.9074] | 23.6667 [17.9630, 29.9819] | 23.8704 [18.1481, 30.0926] |
+
+**Feedback filtering and redundancy**
+
+| dataset | cutoff | metric | R1 | R2 | R3 |
+| --- | --- | --- | --- | --- | --- |
+| dl19 | 5.0 | blacklist_rejections | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 3.0000 [2.4884, 3.4884] |
+| dl19 | 5.0 | blacklist_size | 0.0000 [0.0000, 0.0000] | 3.0000 [2.4884, 3.4884] | 5.4419 [5.2093, 5.6744] |
+| dl19 | 5.0 | context_repetition_rate | - | 0.0000 [0.0000, 0.0000] | 0.5860 [0.5209, 0.6465] |
+| dl19 | 5.0 | inspected_candidates | 5.0000 [5.0000, 5.0000] | 8.0000 [7.4884, 8.4884] | 10.4419 [10.2093, 10.6744] |
+| dl19 | 5.0 | new_blacklist_additions | 0.0000 [0.0000, 0.0000] | 3.0000 [2.4884, 3.5116] | 2.4419 [2.0233, 2.8372] |
+| dl19 | 5.0 | new_context_passages | 5.0000 [5.0000, 5.0000] | 5.0000 [5.0000, 5.0000] | 2.0698 [1.7674, 2.3953] |
+| dl19 | 5.0 | raw_top_k_history_overlap | - | 2.5116 [2.0930, 2.9302] | 4.5349 [4.3488, 4.7209] |
+| dl19 | 5.0 | rejection_rate | 0.0000 [0.0000, 0.0000] | 0.3423 [0.2934, 0.3884] | 0.5185 [0.5075, 0.5293] |
+| dl19 | 5.0 | repeated_historical_context | - | 0.0000 [0.0000, 0.0000] | 2.9302 [2.6047, 3.2558] |
+| dl19 | 5.0 | repeated_previous_context | - | 0.0000 [0.0000, 0.0000] | 2.3488 [1.9535, 2.7442] |
+| dl19 | 5.0 | total_rejected | 0.0000 [0.0000, 0.0000] | 3.0000 [2.4884, 3.4884] | 5.4419 [5.2093, 5.6744] |
+| dl20 | 5.0 | blacklist_rejections | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000] | 3.1481 [2.6852, 3.6111] |
+| dl20 | 5.0 | blacklist_size | 0.0000 [0.0000, 0.0000] | 3.2037 [2.7593, 3.6481] | 5.5370 [5.3333, 5.7407] |
+| dl20 | 5.0 | context_repetition_rate | - | 0.0000 [0.0000, 0.0000] | 0.5741 [0.5000, 0.6481] |
+| dl20 | 5.0 | inspected_candidates | 5.0000 [5.0000, 5.0000] | 8.2037 [7.7593, 8.6481] | 10.4815 [10.2593, 10.7037] |
+| dl20 | 5.0 | new_blacklist_additions | 0.0000 [0.0000, 0.0000] | 3.2037 [2.7407, 3.6481] | 2.3333 [1.9815, 2.7037] |
+| dl20 | 5.0 | new_context_passages | 5.0000 [5.0000, 5.0000] | 5.0000 [5.0000, 5.0000] | 2.1296 [1.7778, 2.5000] |
+| dl20 | 5.0 | raw_top_k_history_overlap | - | 2.6296 [2.2593, 3.0000] | 4.5000 [4.3519, 4.6481] |
+| dl20 | 5.0 | rejection_rate | 0.0000 [0.0000, 0.0000] | 0.3599 [0.3190, 0.3990] | 0.5200 [0.5097, 0.5301] |
+| dl20 | 5.0 | repeated_historical_context | - | 0.0000 [0.0000, 0.0000] | 2.8704 [2.5000, 3.2222] |
+| dl20 | 5.0 | repeated_previous_context | - | 0.0000 [0.0000, 0.0000] | 2.4074 [2.0185, 2.7963] |
+| dl20 | 5.0 | total_rejected | 0.0000 [0.0000, 0.0000] | 3.2037 [2.7407, 3.6481] | 5.4815 [5.2593, 5.7037] |
+
+</details>
+
+<details>
+<summary>BRIGHT detailed API retrieval-dynamics tables</summary>
+
+**Official effectiveness and convergence**
+
+| Metric | R0 | R1 | R2 | R3 |
+|---|---|---|---|---|
+| nDCG@10 | .1720 [.1525,.1916] | .3696 [.3450,.3940] | .3780 [.3540,.4025] | .3782 [.3539,.4031] |
+| Overlap @5 | - | .3826 [.3634,.4018] | .8663 [.8554,.8770] | .9157 [.9067,.9245] |
+| Overlap @10 | - | .4159 [.3987,.4331] | .8803 [.8721,.8881] | .9311 [.9245,.9372] |
+| Lexical novelty | - | .8751 [.8712,.8789] | .4398 [.4353,.4444] | .3069 [.3028,.3112] |
+
+**Next-round outcomes**
+
+| Outcome | R1→R2 | R2→R3 |
+|---|---:|---:|
+| Mean next nDCG gain | .0084 | .0002 |
+| Positive gain rate | .2247 | .1423 |
+| Negative gain rate | .1507 | .1338 |
+| Unchanged rate | .6246 | .7238 |
+| Next new gold @5 | .0802 | .0396 |
+| Next new gold @1000 | .0631 | .0165 |
+
+**Future-gain associations**
+
+| Current round | Feature | Next outcome | Macro rho | Holm p |
+|---|---|---|---:|---:|
+| R1 | Distinct-ID cross similarity | nDCG gain | -.1102 | .1848 |
+| R1 | All-pairs cross similarity | nDCG gain | -.1079 | .2015 |
+| R1 | Overlap | nDCG gain | -.0748 | 1.0000 |
+| R1 | Conditional semantic novelty | nDCG gain | .0835 | 1.0000 |
+| R2 | Distinct-ID cross similarity | nDCG gain | -.0382 | 1.0000 |
+| R2 | Conditional semantic novelty | nDCG gain | .0750 | 1.0000 |
+
+**Raw ranking similarity**
+
+| Metric | R0 | R1 | R2 | R3 |
+|---|---:|---:|---:|---:|
+| Within similarity @5 | .8073 | .8498 | .8516 | .8511 |
+| Cross similarity @5 | - | .8057 | .8736 | .8773 |
+| Distinct-ID cross similarity @5 | - | .7928 | .8479 | .8503 |
+| Gold similarity @5 | .7611 | .8138 | .8152 | .8156 |
+| Overlap @5 | - | .3826 | .8663 | .9157 |
+| Jaccard @5 | - | .2753 | .7927 | .8653 |
+| New documents @5 | 5 | 3.0870 | .5383 | .2782 |
+| Conditional semantic novelty @5 | - | .1469 | .1095 | .1127 |
+| Zero-filled semantic novelty @5 | 0 | .1427 | .0470 | .0276 |
+| Within similarity @10 | .7888 | .8267 | .8281 | .8283 |
+| Cross similarity @10 | - | .7864 | .8410 | .8435 |
+| Distinct-ID cross similarity @10 | - | .7784 | .8258 | .8276 |
+| Overlap @10 | - | .4159 | .8803 | .9311 |
+| Conditional semantic novelty @10 | - | .1399 | .1025 | .0949 |
+| Zero-filled semantic novelty @10 | 0 | .1389 | .0628 | .0272 |
+
+**Lexical novelty and accumulation**
+
+| Metric | R1 | R2 | R3 |
+|---|---:|---:|---:|
+| Expansion words | 1152.6758 | 1228.7549 | 1199.7387 |
+| Unique expansion terms | 408.6110 | 418.0499 | 413.7014 |
+| New expansion terms | 360.4334 | 186.8329 | 129.3565 |
+| Repeated expansion terms | 48.1777 | 231.2171 | 284.3449 |
+| Lexical novelty | .8751 | .4398 | .3069 |
+| Original-query Jaccard | .1136 | .1119 | .1127 |
+| Previous-expansion Jaccard | - | .3783 | .3875 |
+| BM25 query words | 1508.8967 | 3143.3796 | 4751.8976 |
+| BM25 unique terms | 437.7149 | 624.5478 | 753.9044 |
+| BM25 previous-round Jaccard | .1810 | .7031 | .8302 |
+| Removed BM25 terms | 0 | 0 | 0 |
+
+**Gold-document reachability**
+
+| Metric | R0 | R1 | R2 | R3 |
+|---|---:|---:|---:|---:|
+| New gold @5 | .4761 | .6855 | .0802 | .0396 |
+| New gold @10 | .7389 | .8565 | .1106 | .0260 |
+| New gold @100 | 1.8819 | 1.3055 | .0766 | .0426 |
+| New gold @1000 | 3.5552 | .9999 | .0631 | .0165 |
+| Cumulative recall @5 | .1434 | .3351 | .3526 | .3604 |
+| Cumulative recall @10 | .2056 | .4285 | .4490 | .4539 |
+| Cumulative recall @100 | .4295 | .6865 | .7017 | .7096 |
+| Cumulative recall @1000 | .7080 | .8888 | .8987 | .9003 |
+| Current gold @1000 | 3.5552 | 4.5022 | 4.5330 | 4.5250 |
+| Current recall @1000 | .7080 | .8834 | .8858 | .8820 |
+
+**Feedback filtering and redundancy**
+
+| Metric | R1 | R2 | R3 |
+|---|---:|---:|---:|
+| Inspected candidates | 5 | 7.3247 | 10.3019 |
+| Rejected candidates | 0 | 2.3247 | 5.3019 |
+| Rejection rate | 0 | .2789 | .5110 |
+| Blacklist size (texts) | 0 | 2.2731 | 5.1956 |
+| Repeated previous-context slots | - | 0 | 1.7386 |
+| Repeated historical-context slots | - | 0 | 2.1991 |
+| New context slots | 5 | 5 | 2.8009 |
+| Historical repetition rate (text) | - | 0 | .4398 |
+| Historical repetition rate (ID) | - | 0 | .4361 |
+| Unique context texts | 4.8645 | 4.8604 | 4.8765 |
+| Within-context duplicate slots | .1355 | .1396 | .1235 |
+| Context has duplicate texts (rate) | .1134 | .1042 | .0960 |
+
+</details>
+
+[TREC confidence intervals](/scratch-shared/scur0915/retrieval_analysis/statistical_analysis/20261209_145819_902051/confidence_intervals.csv) · [TREC paired tests](/scratch-shared/scur0915/retrieval_analysis/statistical_analysis/20261209_145819_902051/paired_statistical_tests.csv) · [BRIGHT confidence intervals](/scratch-shared/scur0915/retrieval_analysis_bright/bright_Qwen3.6_standard_k5_s0_r0-1-2-3/statistical_analysis/20261208_184829_475732/confidence_intervals.csv) · [BRIGHT paired tests](/scratch-shared/scur0915/retrieval_analysis_bright/bright_Qwen3.6_standard_k5_s0_r0-1-2-3/statistical_analysis/20261208_184829_475732/paired_statistical_tests.csv)
 
 ### BRIGHT difficulty and expansion rounds
 
@@ -481,6 +1074,10 @@ The analysis branch identifies the backbone as DeepSeek-R1-Distill-Qwen-14B. Its
 | Medium | 94 | 0.3668 | 0.5852 | 0.5953 | 0.5915 |
 | High | 102 | 0.7701 | 0.8227 | 0.8106 | 0.8044 |
 | **Overall** | 749 | 0.1724 | 0.3208 | 0.3457 | 0.3482 |
+
+![BRIGHT nDCG at 10 by original BM25 difficulty group and retrieval round for the three-seed reproduction](assets/bright_ndcg_by_bm25_difficulty.png)
+
+[PDF](assets/bright_ndcg_by_bm25_difficulty.pdf)
 
 The oracle chooses the best round from 0 to 3 using judgments and measures the available headroom over the fixed third round. Among zero-baseline query-seed observations, 35.39% first achieve a positive score in round 1, 4.26% in round 2, 1.84% in round 3, and 58.52% never achieve a positive score.
 
