@@ -1,0 +1,5 @@
+dataset,method,outcome,n_queries,n_groups,H,p_raw,epsilon_squared,p_holm,significant
+dl19,quantile,total_gain,42,3,5.029900332225907,0.08086694202034665,0.07768975210835659,0.3234677680813866,False
+dl19,quantile,late_gain,42,3,0.4995600244039814,0.778972128587031,0.0,1.0,False
+dl19,fixed,total_gain,42,3,1.609555450087015,0.447187314054047,0.0,1.0,False
+dl19,fixed,late_gain,42,3,0.646743682839262,0.7237047009464278,0.0,1.0,False
