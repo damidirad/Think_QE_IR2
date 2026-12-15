@@ -1,6 +1,6 @@
 # ThinkQE retrieval dynamics: TREC DL19 and DL20
 
-Updated 9 December 2026. Final Qwen3.6 API analysis, seed 0. This document excludes earlier Qwen3.8 experiments and superseded exponential-gain nDCG results.
+Updated 15 December 2026. Final Qwen3.6 API analysis, seed 0. This document excludes earlier Qwen3.8 experiments and superseded exponential-gain nDCG results.
 
 | Setting | Value |
 |---|---|
@@ -73,6 +73,8 @@ Approximately 91.4% (DL19) and 95.7% (DL20) of net nDCG@10 improvement occurs at
 - Lexical novelty declines as accumulated query length grows.
 - Official nDCG@10 improves primarily at R1. DL20 nevertheless has a significant R2→R3 improvement (Holm p=0.03840).
 - None of 130 valid future-gain correlations survives Holm correction.
+
+Additional nonlinear convergence diagnostics across DL19, DL20 and BRIGHT yield no significant results after Holm correction (0/24 tests), complementing the original future-gain correlations.
 
 ## 3. Main figure
 
@@ -149,6 +151,112 @@ Most net nDCG improvement occurs in the first expansion. Later gains vary across
 | dl20 | 2 | new_documents | future_new_gold_at_1000 | 54 | 0.21261 | -0.05401 | 0.4298 | 0.14219 | 1.0 |
 
 Overall, no valid correlation survives Holm correction. Aggregate convergence does not establish reliable query-level prediction.
+
+### Nonlinear convergence diagnostics
+
+The original future-gain analysis evaluates monotonic associations
+using Spearman correlations and permutation tests. To investigate
+whether nonlinear group differences reveal additional information,
+we complement it with exploratory convergence diagnostics across
+DL19, DL20 and BRIGHT.
+
+#### Methodology
+
+For R1 and R2, queries are grouped according to current-round:
+
+- Top-five document overlap.
+- Lexical novelty.
+- Conditional semantic novelty.
+- Joint overlap and lexical novelty.
+
+Individual features are grouped using quantile-based bins, allowing
+fewer groups when tied values prevent distinct quantile boundaries.
+The joint analysis uses median splits to construct four groups.
+
+The outcome is next-round nDCG@10 gain:
+
+- R1 features: nDCG@10(R2) minus nDCG@10(R1).
+- R2 features: nDCG@10(R3) minus nDCG@10(R2).
+
+Kruskal-Wallis tests compare future-gain distributions across
+eligible groups, requiring at least five observations per group.
+The analysis reports the rank-based effect size
+max(0, (H-k+1)/(n-k)), where H is the test statistic,
+k is the number of eligible groups, and n is their sample size.
+
+Holm correction is applied separately within each dataset,
+across eight tests per dataset. BRIGHT tests use pooled query-level
+observations and do not adjust for domain composition.
+
+#### Statistical results
+
+| Dataset | Queries | Query-round observations | Tests | Holm-significant |
+|---|---:|---:|---:|---:|
+| DL19 | 43 | 86 | 8 | 0 |
+| DL20 | 54 | 108 | 8 | 0 |
+| BRIGHT | 749 | 1498 | 8 | 0 |
+| Total | 846 | 1692 | 24 | 0 |
+
+Selected exploratory results:
+
+| Dataset | Round | Feature | Raw p | Holm p |
+|---|---|---|---:|---:|
+| DL19 | R1 | Overlap | 0.0377 | 0.3014 |
+| BRIGHT | R1 | Conditional semantic novelty | 0.0167 | 0.1339 |
+
+Neither association survives correction. The BRIGHT semantic
+novelty result also has a small rank-based effect size (0.0085).
+
+#### Conditional semantic novelty coverage
+
+Semantic novelty is undefined when no historically new
+documents are retrieved.
+
+| Dataset | R1 valid queries | R2 valid queries |
+|---|---:|---:|
+| DL19 | 40/43 (93.0%) | 14/43 (32.6%) |
+| DL20 | 49/54 (90.7%) | 24/54 (44.4%) |
+| BRIGHT | 728/749 (97.2%) | 320/749 (42.7%) |
+
+The declining coverage limits the usefulness of conditional
+semantic novelty as a universally available stopping signal.
+For DL19 at R2, only ten observations enter the semantic
+novelty group test after excluding undersized groups.
+
+#### Interpretation
+
+| Analysis | Valid tests | Holm-significant |
+|---|---:|---:|
+| Original future-gain correlations | 196 | 0 |
+| Nonlinear convergence diagnostics | 24 | 0 |
+
+Neither analysis establishes statistically robust associations
+between the examined convergence signals and subsequent gains.
+
+These are separate exploratory testing families, not a single
+jointly corrected family of 220 tests. The diagnostics do not
+establish the absence of predictive relationships or evaluate
+held-out stopping policies. Small TREC sample sizes, tied values,
+conditional feature availability, domain composition and the
+single API seed limit interpretation.
+
+The complementary [BRIGHT domain-level analysis](../retrieval_dynamics_bright/README.md#domain-level-retrieval-dynamics)
+establishes significant retrieval convergence within all seven
+domains, but does not test domain-specific future-gain prediction.
+
+#### Reproducibility
+
+- [Analysis script](extensions/convergence_diagnostics/convergence_diagnostics.py)
+- [Group summaries](extensions/convergence_diagnostics/convergence_group_summary.csv)
+- [Statistical tests](extensions/convergence_diagnostics/convergence_statistical_tests.csv)
+- [Feature coverage](extensions/convergence_diagnostics/convergence_feature_coverage.csv)
+- [Domain composition](extensions/convergence_diagnostics/convergence_domain_composition.csv)
+
+Snellius directory:
+
+`/scratch-shared/scur0915/retrieval_analysis_extensions/convergence_diagnostics`
+
+The diagnostics reuse the existing future-gain query-level CSVs.
 
 ### Raw ranking similarity (03)
 

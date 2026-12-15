@@ -1,6 +1,6 @@
 # ThinkQE retrieval dynamics: BRIGHT
 
-Updated 9 December 2026. Qwen3.6 API, seed 0, seven domains. This document covers the latest completed BRIGHT analysis independently of DL19/DL20.
+Updated 15 December 2026. Qwen3.6 API, seed 0, seven domains. This document covers the latest completed BRIGHT analysis independently of DL19/DL20.
 
 | Domain | Queries | Gold judgments |
 |---|---:|---:|
@@ -56,6 +56,8 @@ Approximately 95.8% of net macro nDCG@10 improvement occurs at R1. None of the 6
 
 Raw ranking overlap rises sharply, reaching 91.57% at depth five and 93.11% at depth ten. Distinct-ID semantic similarity also rises. New documents become rare, while conditional novelty does not consistently decline. Most additional gold discovery occurs at R1 even at depth 1000. Feedback repetition reaches 43.98% at R3 despite enabled filtering. Lexical novelty declines in every domain while accumulated queries grow. Approximately 95.8% of net macro nDCG improvement occurs at R1, but individual queries still improve or deteriorate later. No robust query-level association with future gains is established after correction.
 
+Domain-level validation confirms significant R1-to-R3 increases in overlap and decreases in lexical novelty and new gold discovery across all seven domains (21/28 Holm-significant comparisons). No individual domain has a significant R1-to-R3 nDCG@10 gain after correction.
+
 ## 3. Main figure
 
 <!-- retrieval-figure: publication/retrieval_dynamics_combined.png -->
@@ -106,6 +108,82 @@ See [per-query retrieval effectiveness](query_score_distributions/README.md) for
 84 correlation records, 66 valid, zero Holm-significant. All valid absolute correlations are below .12. Constant or undefined features are not interpreted as zero correlations.
 
 Overall, no valid correlation survives Holm correction. Aggregate convergence does not establish reliable query-level prediction.
+
+### Domain-level retrieval dynamics
+
+To examine whether aggregate convergence is consistent across BRIGHT domains,
+we compare R1 and R3 separately within all seven domains using the same
+Qwen3.6 API experiment (seed 0, 749 queries).
+
+| Domain | Queries | Δ Overlap@5 (pp) | Δ Lexical novelty (pp) | Δ New gold@5 | Δ nDCG@10 (points) | Holm p (nDCG) |
+|---|---:|---:|---:|---:|---:|---:|
+| Biology | 103 | +55.73 | -59.52 | -1.18 | +0.54 | 1.0000 |
+| Earth Science | 116 | +57.24 | -59.12 | -0.97 | +0.15 | 1.0000 |
+| Economics | 103 | +51.07 | -57.78 | -0.47 | +0.24 | 1.0000 |
+| Psychology | 101 | +57.82 | -55.45 | -0.60 | +0.35 | 1.0000 |
+| Robotics | 101 | +46.93 | -53.21 | -0.42 | +2.47 | 0.0812 |
+| Stack Overflow | 117 | +52.14 | -53.18 | -0.48 | +1.25 | 0.7511 |
+| Sustainable Living | 108 | +52.22 | -59.49 | -0.41 | +1.04 | 0.7511 |
+
+All differences are R3 minus R1. Overlap and lexical novelty are
+expressed in percentage points, nDCG@10 on a 0-100 scale,
+and new gold as passages per query.
+
+#### Statistical validation
+
+For each domain and metric, query-level R1 and R3 observations
+are paired. We use two-sided paired sign-flip randomization tests
+(10,000 resamples), pointwise 95% percentile bootstrap confidence
+intervals (10,000 resamples), and Cohen's paired effect size dz.
+Holm correction is applied jointly across all 28 comparisons.
+
+| Metric | Significant domains | Total domains |
+|---|---:|---:|
+| Overlap@5 | 7 | 7 |
+| Lexical novelty | 7 | 7 |
+| New gold@5 | 7 | 7 |
+| nDCG@10 | 0 | 7 |
+| Total | 21 | 28 |
+
+All 21 significant comparisons have Holm-adjusted p = 0.0028.
+
+Overlap increases significantly in every domain, while lexical
+novelty and new gold discovery decrease significantly. In contrast,
+none of the seven domain-level nDCG@10 gains remains significant
+after correction. Robotics exhibits the largest observed gain
+(+2.47 points, raw p = 0.0116, Holm p = 0.0812).
+
+Three domains achieve their highest mean nDCG@10 in R2.
+These results support consistent retrieval convergence across domains,
+despite variation in observed effectiveness gains.
+
+The analysis does not establish equivalence between R1 and R3,
+significant differences between domains, or predictive utility
+of convergence features. Results are conditional on a single API seed.
+
+#### Reproducibility
+
+- [Descriptive analysis script](extensions/bright_per_domain/bright_per_domain.py)
+- [Statistical analysis script](extensions/bright_per_domain/per_domain_statistics.py)
+- [All domain-round results](extensions/bright_per_domain/per_domain_all_rounds.csv)
+- [Domain summary](extensions/bright_per_domain/per_domain_summary.csv)
+- [Paired statistical tests](extensions/bright_per_domain/per_domain_statistical_tests.csv)
+
+Snellius directory:
+
+`/scratch-shared/scur0915/retrieval_analysis_extensions/bright_per_domain`
+
+The scripts reuse existing query-level outputs; no additional
+retrieval or LLM generation is required.
+
+### Additional convergence diagnostics
+
+The original 66 valid BRIGHT future-gain correlations are
+complemented by eight exploratory nonlinear group comparisons.
+None remains significant after Holm correction.
+
+See the [cross-dataset convergence diagnostics](../retrieval_dynamics_comp/README.md#nonlinear-convergence-diagnostics)
+for the methodology, coverage limitations and results.
 
 ### Raw ranking similarity (03)
 
