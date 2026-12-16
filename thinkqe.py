@@ -64,7 +64,18 @@ def vprint(*args, **kwargs):
     if VERBOSE:
         print(*args, **kwargs)
 
+DROPPED_UNFINISHED = 0
+
+
 def extract_answer(response):
+    # Qwen3.8 extension: an output that hit the length limit before closing its reasoning has no
+    # answer; with the original split its whole reasoning (up to ~20k words) became the expansion,
+    # which exceeds Lucene's 1024-clause limit. Enabled per model via THINKQE_DROP_UNFINISHED=1.
+    global DROPPED_UNFINISHED
+    if os.environ.get("THINKQE_DROP_UNFINISHED") == "1" and THINK_SPLIT.strip() not in response:
+        DROPPED_UNFINISHED += 1
+        print(f"Dropping unfinished output (no {THINK_SPLIT.strip()}); total dropped: {DROPPED_UNFINISHED}")
+        return ""
     return response.split(THINK_SPLIT)[-1]
 
 def extract_expansions(response_list):

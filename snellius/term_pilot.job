@@ -1,0 +1,16 @@
+#!/bin/bash
+# Offline pilot for term-based expansions (CPU only). Submit from the repo root:
+#   sbatch snellius/term_pilot.job            # BRIGHT
+#   sbatch snellius/term_pilot.job all        # BRIGHT + DL19/DL20
+#SBATCH --job-name=term_pilot
+#SBATCH --partition=genoa
+#SBATCH --cpus-per-task=16
+#SBATCH --time=02:00:00
+#SBATCH --output=term_pilot_%j.out
+
+set -euo pipefail
+MODEL=deepseek-ai/DeepSeek-R1-Distill-Qwen-14B   # only used to pick the thinkqe_310 env
+source snellius/common.sh
+export HF_HUB_OFFLINE=1
+export PYTHONUNBUFFERED=1   # progress lines appear in the log immediately
+python snellius/term_pilot.py --datasets "${1:-bright}" "${@:2}"

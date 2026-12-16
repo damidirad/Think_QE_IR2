@@ -1,0 +1,16 @@
+#!/bin/bash
+# Offline "better final query" test (CPU only). Submit from the repo root, e.g.:
+#   sbatch -J bq_bright snellius/better_query.job bright --csv ~/thinkqe_results/bq_bright.csv
+#   sbatch -J bq_dl19_s0 --time=08:00:00 snellius/better_query.job dl19 --seeds 0 --csv ~/thinkqe_results/bq_dl19_s0.csv
+#SBATCH --job-name=better_query
+#SBATCH --partition=genoa
+#SBATCH --cpus-per-task=16
+#SBATCH --time=02:00:00
+#SBATCH --output=better_query_%j.out
+
+set -euo pipefail
+MODEL=deepseek-ai/DeepSeek-R1-Distill-Qwen-14B   # only used to pick the thinkqe_310 env
+source snellius/common.sh
+export HF_HUB_OFFLINE=1
+export PYTHONUNBUFFERED=1
+python snellius/better_query.py --datasets "${1:-bright}" "${@:2}"
