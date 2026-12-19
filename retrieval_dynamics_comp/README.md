@@ -636,3 +636,18 @@ Semantic similarity depends on the embedding representation and does not directl
 The observed retrieval dynamics do not establish causal effects of filtering or accumulation. Controlled ablation experiments could help isolate these effects and investigate alternative feedback selection strategies.
 
 Further analysis could investigate how retrieval behaviour varies across query difficulty levels, models and datasets.
+
+## Accumulation ablation
+
+We investigate the contribution of historical query expansion
+accumulation to retrieval convergence through a controlled
+configuration ablation.
+
+The exploratory DL19 results indicate reduced ranking overlap
+and cross-round semantic similarity when accumulation is
+disabled, with no statistically significant difference in
+retrieval effectiveness detected.
+
+See the [accumulation ablation documentation](extensions/accumulation_ablation/README.md)
+for experimental configurations, statistical tests, validation
+procedures, figures, results and limitations.

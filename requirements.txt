@@ -1,9 +1,10 @@
-pip install transformers==4.48.2
+# Core ThinkQE dependencies
+transformers==4.48.2
 openai
 pandas
 datasets
 accelerate
-sklearn
+scikit-learn
 nltk
 pytrec_eval
 pyserini
@@ -11,5 +12,8 @@ vllm
 setuptools==59.5.0
 
 # Analysis dependencies
-
 sentence-transformers==3.4.1
+numpy
+scipy
+statsmodels==0.14.4
+matplotlib
