@@ -18,7 +18,7 @@ assert weight > 0
 
 records = [
     json.loads(line)
-    for line in (args.run_dir / "trajectory.jsonl").read_text().splitlines()
+    for line in (args.run_dir / "trajectory.jsonl").read_text().split("\n")
     if line.strip()
 ]
 

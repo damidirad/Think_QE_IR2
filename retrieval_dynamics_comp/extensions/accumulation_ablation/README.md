@@ -14,10 +14,10 @@ discovery, query length and retrieval effectiveness.
 
 | Parameter | Value |
 |---|---|
-| Dataset | TREC DL19 |
+| Datasets | TREC DL19 and DL20 |
 | Model | Qwen3.6 |
 | Seed | 0 |
-| Queries | 43 |
+| Queries | 43 (DL19), 54 (DL20) |
 | Expansion rounds | 3 |
 | Generations per query per round | 2 |
 | Feedback passages | 5 |
@@ -32,7 +32,7 @@ discovery, query length and retrieval effectiveness.
 | Dataset | Queries | Status |
 |---|---:|---|
 | DL19 | 43 | Completed and validated |
-| DL20 | 54 | In progress |
+| DL20 | 54 | Completed and validated |
 
 ## Implementation
 
@@ -57,41 +57,59 @@ as no historical expansions are available at that point.
 
 ![DL19 accumulation ablation](figures/dl19_accumulation_ablation.png)
 
+### DL20 retrieval and semantic dynamics
+
+![DL20 accumulation ablation](figures/dl20_accumulation_ablation.png)
+
 Shaded regions represent pointwise 95% query-bootstrap
 confidence intervals based on 10,000 resamples.
 Asterisks indicate significant between-condition differences
 after Holm correction within the corresponding metric family.
 
-### Statistical and descriptive comparisons
+### Comparative results
 
-| Metric | Round | Standard | No accumulation | Difference | Holm p |
-|---|---|---:|---:|---:|---:|
-| nDCG@10 (%) | R3 | 67.36 | 67.34 | -0.02 | 1.0000 |
-| Overlap@5 (%) | R2 | 90.70 | 80.47 | -10.23 | **0.0175** |
-| Overlap@5 (%) | R3 | 94.42 | 82.33 | -12.09 | **0.0056** |
-| Cross-round similarity | R3 | 0.7072 | 0.6871 | -0.0201 | **0.0490** |
-| Distinct-ID similarity | R3 | 0.6395 | 0.6257 | -0.0138 | 0.7647 |
-| Cumulative Recall@5 (%) | R3 | 20.05 | 21.77 | +1.72 | 0.1432 |
-| BM25 query words | R3 | 1954.26 | 660.56 | -1293.70 | — |
+| Metric | DL19 R2 | DL19 R3 | DL20 R2 | DL20 R3 |
+|---|---:|---:|---:|---:|
+| Overlap@5 (pp) | -10.23* | -12.09* | -12.22* | -7.78* |
+| New documents@5 | +0.44 | +0.28 | +0.50* | +0.19 |
+| New gold documents@5 | +0.21 | +0.19 | +0.09 | +0.04 |
+| Cumulative Recall@5 (pp) | +1.48 | +1.72 | +0.98 | +1.32 |
+| Cross-round similarity | -0.0103 | -0.0201* | -0.0184 | -0.0119 |
+| Distinct-ID similarity | -0.0019 | -0.0138 | -0.0119 | -0.0081 |
+| nDCG@10 (pp) | +0.65 | -0.02 | -1.45 | -2.12* |
+| Query length change (%) | -50.48 | -66.20 | -46.64 | -68.02 |
 
 Differences are calculated as non-accumulation minus standard.
-Differences between percentage-valued metrics are expressed
-in percentage points. Query length is reported descriptively.
+Percentage-point differences are denoted by pp.
+Asterisks indicate Holm-adjusted p < 0.05 within the
+corresponding dataset and metric family.
+Query length changes are descriptive.
 
 ### Interpretation
 
-The non-accumulating variant exhibits significantly lower
-consecutive ranking overlap at R2 and R3.
+Disabling historical expansion accumulation significantly
+reduces consecutive ranking overlap at R2 and R3 on both
+DL19 and DL20.
 
-Final-round cross-round semantic similarity also decreases,
-although similarity excluding identical document IDs does
-not differ significantly.
+On DL20, the number of previously unseen documents at R2
+also increases significantly (adjusted p = 0.0021).
+Increases in relevant-document discovery and cumulative
+Recall@5 do not survive Holm correction.
 
-The final expanded query is 66.2% shorter, while no
-statistically significant difference in nDCG@10 is detected.
+Cross-round semantic similarity decreases in both datasets
+at R2 and R3, but only the DL19 R3 comparison remains
+significant after correction (adjusted p = 0.0490).
+Distinct-ID similarity does not differ significantly.
 
-These exploratory findings suggest that historical expansion
-accumulation contributes to retrieval convergence.
+Final query length decreases by 66.20% on DL19 and
+68.02% on DL20.
+
+No significant effectiveness difference is detected on DL19.
+On DL20, final-round nDCG@10 decreases by 2.12 percentage
+points (adjusted p = 0.0435).
+
+These exploratory findings suggest a potential trade-off
+between ranking exploration and retrieval effectiveness.
 
 ## Statistical methodology
 
@@ -101,18 +119,19 @@ accumulation contributes to retrieval convergence.
 - Holm correction within separate metric families.
 - Significance threshold: adjusted p < 0.05.
 
-| Testing family | Comparisons | Significant after Holm correction |
-|---|---:|---:|
-| Retrieval effectiveness | 3 | 0 |
-| Retrieval dynamics | 8 | 2 |
-| Semantic similarity | 10 | 1 |
+| Testing family | Tests per dataset | DL19 significant | DL20 significant |
+|---|---:|---:|---:|
+| Retrieval effectiveness | 3 | 0 | 1 |
+| Retrieval dynamics | 8 | 2 | 3 |
+| Semantic similarity | 10 | 1 | 0 |
+| Total | 21 | 3 | 4 |
 
 The effectiveness family includes R1-R3 comparisons.
 The retrieval and semantic families focus on R2-R3,
 where accumulation can affect the retrieval query.
 
-Holm correction is applied separately within each family,
-not jointly across all 21 comparisons. These analyses
+Holm correction is applied separately within each dataset
+and metric family, not jointly across all 42 comparisons. These analyses
 are exploratory.
 
 Semantic novelty comparisons use only queries with valid
@@ -164,20 +183,20 @@ experimental artifacts and the original embedding resources.
 
 ## Implementation and data validation
 
-| Validation | Result |
-|---|---|
-| Query coverage | 43/43 |
-| Round coverage | 4/4 |
-| API generations | 258/258 |
-| Normal API termination | 258/258 |
-| Empty responses or expansions | 0 |
-| Thinking delimiter detection | 258/258 |
-| Exact expansion extraction | 258/258 |
-| Exact BM25 query reconstruction | 129/129 |
-| Baseline per-query nDCG agreement | 43/43 |
-| Gold-document count agreement | 43/43 |
-| Embedding extraction validation | 100/100 exact matches |
-| Retrieved-document embedding coverage | 100% |
+| Validation | DL19 | DL20 |
+|---|---|---|
+| Query coverage | 43/43 | 54/54 |
+| Round coverage | 4/4 | 4/4 |
+| Expected API generations | 258 | 324 |
+| Normal API termination | 258/258 | Not yet audited |
+| Empty responses or expansions | 0 | Not yet audited |
+| Thinking delimiter detection | 258/258 | Not yet audited |
+| Exact expansion extraction | 258/258 | Not yet audited |
+| Exact BM25 query reconstruction | 129/129 | 162/162 |
+| Baseline per-query nDCG agreement | 43/43 | 54/54 |
+| Gold-document count agreement | 43/43 | Not separately audited |
+| Embedding extraction validation | 100/100 | 100/100 |
+| Retrieved-document embedding coverage | 100% | 100% |
 
 Query length is measured using the same regex-based
 tokenisation as the original retrieval analysis.
@@ -196,32 +215,35 @@ documents already had embeddings in the ground-truth
 archive. The remaining six vectors were extracted from
 the original index, resulting in 100% embedding coverage.
 
+For DL20, 462 of 480 unique retrieved documents already
+had embeddings. The remaining 18 vectors were extracted,
+also resulting in 100% embedding coverage.
+
 Extraction was performed on Snellius. Subsequent analysis
 was performed locally using the original semantic
 similarity pipeline.
 
 ## Result files
 
-All processed experimental results are retained to support
-transparency, reproducibility and independent verification.
+| Description | DL19 | DL20 |
+|---|---|---|
+| Effectiveness statistics | [CSV](results/dl19/effectiveness_statistics.csv) | [CSV](results/dl20/effectiveness_statistics.csv) |
+| Retrieval statistics | [CSV](results/dl19/retrieval_statistics.csv) | [CSV](results/dl20/retrieval_statistics.csv) |
+| Semantic statistics | [CSV](results/dl19/semantic_statistics.csv) | [CSV](results/dl20/semantic_statistics.csv) |
+| Standard per-query results | [CSV](results/dl19/standard_Qwen3.6_s0_per_query.csv) | [CSV](results/dl20/standard_Qwen3.6_s0_per_query.csv) |
+| Standard summary | [CSV](results/dl19/standard_Qwen3.6_s0_summary.csv) | [CSV](results/dl20/standard_Qwen3.6_s0_summary.csv) |
+| Non-accumulation per-query results | [CSV](results/dl19/noaccum_Qwen3.6_s0_per_query.csv) | [CSV](results/dl20/noaccum_Qwen3.6_s0_per_query.csv) |
+| Non-accumulation summary | [CSV](results/dl19/noaccum_Qwen3.6_s0_summary.csv) | [CSV](results/dl20/noaccum_Qwen3.6_s0_summary.csv) |
 
-| File | Description |
-|---|---|
-| [Effectiveness statistics](results/dl19/effectiveness_statistics.csv) | Paired nDCG@10 comparisons, confidence intervals and adjusted p-values. |
-| [Retrieval statistics](results/dl19/retrieval_statistics.csv) | Statistical comparisons of ranking overlap, document discovery and cumulative recall. |
-| [Semantic statistics](results/dl19/semantic_statistics.csv) | Statistical comparisons of semantic similarity and novelty, including paired sample sizes. |
-| [Standard per-query results](results/dl19/standard_Qwen3.6_s0_per_query.csv) | Individual-query retrieval dynamics for standard ThinkQE. |
-| [Standard summary](results/dl19/standard_Qwen3.6_s0_summary.csv) | Round-level mean retrieval dynamics for standard ThinkQE. |
-| [Non-accumulation per-query results](results/dl19/noaccum_Qwen3.6_s0_per_query.csv) | Individual-query retrieval dynamics without accumulation. |
-| [Non-accumulation summary](results/dl19/noaccum_Qwen3.6_s0_summary.csv) | Round-level mean retrieval dynamics without accumulation. |
+Per-query retrieval dynamics files contain 172 observations
+for DL19 and 216 for DL20.
 
-The per-query files contain 172 observations for DL19
-(43 queries across four retrieval rounds).
+### Figures
 
-Figures:
-
-- [DL19 comparative figure (PNG)](figures/dl19_accumulation_ablation.png)
-- [DL19 comparative figure (PDF)](figures/dl19_accumulation_ablation.pdf)
+- [DL19 PNG](figures/dl19_accumulation_ablation.png)
+- [DL19 PDF](figures/dl19_accumulation_ablation.pdf)
+- [DL20 PNG](figures/dl20_accumulation_ablation.png)
+- [DL20 PDF](figures/dl20_accumulation_ablation.pdf)
 
 ## Limitations
 
@@ -232,7 +254,7 @@ may therefore also reflect generation variability.
 The absence of a significant effectiveness difference does
 not establish statistical equivalence or non-inferiority.
 
-The semantic similarity result is borderline significant
+The DL19 R3 semantic similarity result is borderline significant
 and depends on the specified multiple-testing family.
 An independent semantic effect beyond repeated document
 identities is not established.
@@ -244,3 +266,6 @@ but retrieval latency has not been measured.
 
 Further evaluation across datasets and seeds is required
 to assess the robustness of these findings.
+
+The corresponding retrieval-dynamics ablation on BRIGHT
+is left for future work due to computational constraints.

@@ -27,7 +27,7 @@ def analyze(run_dir, qrels_path, dataset, condition, model, seed):
 
     records = [
         json.loads(line)
-        for line in (run_dir / "trajectory.jsonl").read_text().splitlines()
+        for line in (run_dir / "trajectory.jsonl").read_text().split("\n")
         if line.strip()
     ]
 

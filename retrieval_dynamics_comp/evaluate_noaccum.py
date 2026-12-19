@@ -1,22 +1,31 @@
+import argparse
 import importlib.util
 import json
 from pathlib import Path
 
 import pandas as pd
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--dataset", choices=["dl19", "dl20"], default="dl19")
+args = parser.parse_args()
+
+DATASET = args.dataset
+EXPECTED_QUERIES = {"dl19": 43, "dl20": 54}[DATASET]
+EXPECTED_JUDGMENTS = {"dl19": 9260, "dl20": 11386}[DATASET]
+
 ROOT = Path(__file__).resolve().parents[1]
 
 RUN = (
     Path.home() / "thinkqe_local/outputs"
-    / "dl19_Qwen3.6__noaccum_batched_s0"
+    / f"{DATASET}_Qwen3.6__noaccum_batched_s0"
 )
 
-OUT = ROOT / "retrieval_dynamics_comp/extensions/accumulation_ablation/data/dl19"
+OUT = ROOT / f"retrieval_dynamics_comp/extensions/accumulation_ablation/data/{DATASET}"
 
 
 QRELS = (
     Path.home() / ".cache/anserini/topics-and-qrels"
-    / "qrels.dl19-passage.txt"
+    / f"qrels.{DATASET}-passage.txt"
 )
 
 spec = importlib.util.spec_from_file_location(
@@ -36,8 +45,8 @@ qrels = pd.read_csv(
 
 qids = set(qrels.query_id)
 
-assert len(qrels) == 9260
-assert len(qids) == 43
+assert len(qrels) == EXPECTED_JUDGMENTS
+assert len(qids) == EXPECTED_QUERIES
 
 rows = []
 
@@ -61,8 +70,8 @@ for r in range(4):
 
     for qid in sorted(qids):
         rows.append({
-            "dataset": "dl19",
-            "domain": "dl19",
+            "dataset": DATASET,
+            "domain": DATASET,
             "model": "Qwen3.6",
             "seed": 0,
             "query_id": qid,
