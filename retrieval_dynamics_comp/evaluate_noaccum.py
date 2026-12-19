@@ -4,19 +4,15 @@ from pathlib import Path
 
 import pandas as pd
 
-ROOT = Path.home() / "thinkqe_analysis"
+ROOT = Path(__file__).resolve().parents[1]
 
 RUN = (
     Path.home() / "thinkqe_local/outputs"
     / "dl19_Qwen3.6__noaccum_batched_s0"
 )
 
-OUT = ROOT / "retrieval_dynamics_comp/api_noaccum/dl19"
+OUT = ROOT / "retrieval_dynamics_comp/extensions/accumulation_ablation/data/dl19"
 
-DIFFICULTY = (
-    ROOT / "analysis/query_difficulty_analysis"
-    / "api_noaccum/dl19/data"
-)
 
 QRELS = (
     Path.home() / ".cache/anserini/topics-and-qrels"
@@ -83,10 +79,8 @@ assert not df.empty
 assert not df.duplicated(["query_id", "round"]).any()
 
 OUT.mkdir(parents=True, exist_ok=True)
-DIFFICULTY.mkdir(parents=True, exist_ok=True)
 
 df.to_csv(OUT / "all_query_metrics.csv", index=False)
-df.to_csv(DIFFICULTY / "all_query_metrics.csv", index=False)
 
 wide = df.pivot(
     index=["dataset", "domain", "query_id"],
@@ -101,7 +95,7 @@ wide = wide.rename(columns={
 })
 
 wide.to_csv(
-    DIFFICULTY / "per_query_scores.csv",
+    OUT / "per_query_scores.csv",
     index=False
 )
 
@@ -109,4 +103,3 @@ print("Queries:", len(wide))
 print("Observations:", len(df))
 print("Completed rounds:", sorted(df["round"].unique()))
 print("Saved:", OUT)
-print("Saved:", DIFFICULTY)

@@ -30,7 +30,7 @@ conditions = ["standard", "noaccum"]
 labels = ["Standard ThinkQE", "No accumulation"]
 colors = ["#3569A8", "#D97732"]
 
-difficulty = repo / "analysis/query_difficulty_analysis"
+difficulty = repo / "query_difficulty_analysis"
 
 effectiveness = {}
 retrieval = {}
@@ -38,9 +38,13 @@ semantic = {}
 lengths = {}
 
 for condition in conditions:
+    score_path = (
+        difficulty / "api_standard" / dataset / "data/per_query_scores.csv"
+        if condition == "standard"
+        else folder / "data" / dataset / "per_query_scores.csv"
+    )
     scores = pd.read_csv(
-        difficulty / f"api_{condition}" / dataset
-        / "data/per_query_scores.csv",
+        score_path,
         dtype={"query_id": str}
     )
 

@@ -48,7 +48,7 @@ def main():
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parents[3]
-    base = root / "analysis/query_difficulty_analysis"
+    base = root / "query_difficulty_analysis"
 
     standard = pd.read_csv(
         base / "api_standard" / args.dataset
@@ -57,8 +57,8 @@ def main():
     )
 
     noaccum = pd.read_csv(
-        base / "api_noaccum" / args.dataset
-        / "data/per_query_scores.csv",
+        Path(__file__).resolve().parent / "data" / args.dataset
+        / "per_query_scores.csv",
         dtype={"query_id": str}
     )
 

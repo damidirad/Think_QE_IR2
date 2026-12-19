@@ -40,9 +40,9 @@ The local Qwen3.6-27B-FP8 trajectories used for the adaptive stopping extension 
 
 ### Previous Analysis and Scope of This Extension
 
-This analysis builds upon our [previous query difficulty analysis](../query_difficulty/), which explored the relationship between initial retrieval effectiveness, iterative expansion gains and optimal stopping rounds.
+This analysis builds upon our preliminary query difficulty analysis, which explored the relationship between initial retrieval effectiveness, iterative expansion gains and optimal stopping rounds.
 
-The previous analysis is retained separately to preserve its experimental results and reproducibility.
+The preliminary analysis has been superseded by this unified implementation and remains available in the repository's Git history.
 
 The present extension provides:
 
@@ -649,7 +649,7 @@ The API and local oracle results are kept separate throughout the analysis.
 
 ### 8.1 Directory structure
 
-    query_difficulty/
+    query_difficulty_analysis/
         README.md
         scripts/
         api_standard/
@@ -691,7 +691,7 @@ The prepared per-query score files use nDCG@10 on a 0–1 scale. Summary tables 
 
 ### 8.3 Execution
 
-Run the scripts from the query_difficulty directory using the thinkqe_310 Python environment.
+Run the scripts from the query_difficulty_analysis directory using the thinkqe_310 Python environment.
 
 The main API pipeline performs the following operations in order:
 
