@@ -1,0 +1,145 @@
+#!/bin/bash
+# One ThinkQE run (README default hyperparameters). Submit from the repo root:
+#   sbatch snellius/run_thinkqe.job dl19
+#   sbatch snellius/run_thinkqe.job dl20
+#   sbatch snellius/run_thinkqe.job biology      # or earth_science, economics,
+#                                                # psychology, robotics,
+#                                                # stackoverflow, sustainable_living
+# Different model:  MODEL=Qwen/Qwen3-8B sbatch snellius/run_thinkqe.job dl19
+# API model (LiteLLM proxy): submit_runs.sh assigns CPU, or one GPU for on-demand semantic embeddings.
+# AdaThinkQE: bash snellius/submit_runs.sh --early-stopping STRATEGY litellm/Qwen3.6 all
+#
+# 1x H100 (94 GB) fits the 14B model with the 32k context the code requests.
+# On A100s (40 GB) use --partition=gpu_a100 --gpus=2 --cpus-per-task=36 instead;
+# the code automatically tensor-parallelises over all visible GPUs.
+#SBATCH --job-name=thinkqe
+#SBATCH --partition=gpu_h100
+#SBATCH --gpus=1
+#SBATCH --cpus-per-task=16
+#SBATCH --time=08:00:00
+#SBATCH --output=thinkqe_%x_%j.out
+
+set -euo pipefail
+source snellius/common.sh
+DATASET=${1:?usage: sbatch snellius/run_thinkqe.job [--uv] <dl19|dl20|bright_dataset>}
+
+# Everything was pre-downloaded by 01_download.sh
+export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+export VLLM_WORKER_MULTIPROC_METHOD=spawn
+
+NUM_INTERACTION=3
+KEEP_PASSAGE_NUM=5
+GEN_NUM=2
+USE_PASSAGE_FILTER=true
+ACCUMULATE=true
+
+case $DATASET in
+  dl19) DATA_ARGS=(--index msmarco-v1-passage --topics dl19-passage --max_demo_len 128) ;;
+  dl20) DATA_ARGS=(--index msmarco-v1-passage --topics dl20 --qrels dl20-passage --max_demo_len 128) ;;
+  browsecomp)   # BrowseComp-Plus (snellius/prepare_browsecomp.py + index_browsecomp.job). Plain-text data stays on scratch.
+        # Detected by "browsecomp" in --topics. Metrics during the run use the evidence qrels; gold qrels are scored
+        # at the end of this script. Documents are long (BM25's top hits average ~370K characters), so: search a
+        # docids-only index and read texts from the full one (--text_index), keep only the top 5 texts in memory
+        # (deeper ones are loaded if the filter needs them) and truncate by tokenising a prefix (--fast_truncate).
+        # None of the three changes the results.
+        BC=/scratch-shared/$USER/browsecomp-plus/pyserini
+        DATA_ARGS=(--index $BC/index_lean --text_index $BC/index --topics $BC/queries.tsv --qrels $BC/qrels_evidence.tsv
+                   --max_demo_len 512 --passage_text_depth 5 --fast_truncate true) ;;
+  *)    # BRIGHT. NB: the code detects BRIGHT by the string "bright" in --topics,
+        # so keep the data under ./bright/ as the README does.
+        DATA_ARGS=(--index ./bright/data/pyserini_indexes/$DATASET
+                   --topics ./bright/data/pyserini_queries/$DATASET.tsv
+                   --qrels ./bright/data/pyserini_qrels/$DATASET.tsv
+                   --max_demo_len 512) ;;
+esac
+
+# Reproduction options (set via submit_runs.sh): batched generation and vLLM seed
+BATCH=${BATCH:-false}; SEED=${SEED:-0}
+# EXTRA = extra thinkqe.py arguments (ablations, parsing variants); ETAG = short label for them
+EXTRA=${EXTRA:-}; ETAG=${ETAG:-}
+if [ -n "$EXTRA" ] && [ -z "$ETAG" ]; then echo "ERROR: set ETAG when using EXTRA"; exit 1; fi
+ENTRY_POINT=thinkqe.py
+STOPPING_ARGS=()
+RESUME_ARGS=()
+if [[ "${RESUME:-false}" == true ]]; then RESUME_ARGS=(--resume); fi
+EARLY_STOPPING=${EARLY_STOPPING:-}
+case "$EARLY_STOPPING" in
+  "") ;;
+  ranking-convergence|semantic-novelty|lexical-information-gain)
+    ENTRY_POINT=adathinkqe.py
+    STOPPING_ARGS=(--early-stopping "$EARLY_STOPPING")
+    if [[ "$EARLY_STOPPING" == semantic-novelty ]]; then
+      case "$DATASET" in
+        biology|earth_science|economics|psychology|robotics|stackoverflow|sustainable_living)
+          embedding_root=${BRIGHT_EMBEDDING_ROOT:-$WORK/bright_embeddings/reason-embed-qwen3-4b-0928}
+          STOPPING_ARGS+=(--embedding-index "$embedding_root/$DATASET") ;;
+        *)
+          if [[ "$MODEL" != litellm/* ]]; then
+            echo "On-demand semantic novelty for $DATASET requires LiteLLM generation" >&2; exit 1
+          fi
+          if [[ -d "$THINKQE_QWEN_TRANSFORMERS/transformers" ]]; then
+            export PYTHONPATH="$THINKQE_QWEN_TRANSFORMERS${PYTHONPATH:+:$PYTHONPATH}"
+          fi ;;
+      esac
+    fi ;;
+  *) echo "Unknown early-stopping strategy: $EARLY_STOPPING" >&2; exit 1 ;;
+esac
+TAG=""
+[ -n "$EARLY_STOPPING" ] && TAG="ada-${EARLY_STOPPING}_"
+[ -n "$ETAG" ] && TAG="${TAG}${ETAG}_"
+[ "$BATCH" = "true" ] && TAG="${TAG}batched_"
+{ [ "$BATCH" = "true" ] || [ "$SEED" != "0" ] || [ -n "$ETAG" ] || [ -n "$EARLY_STOPPING" ]; } && TAG="__${TAG}s${SEED}"
+eval "EXTRA_ARR=($EXTRA)"   # keeps quoted values like --think_split "</think>" intact
+# EVAL_ARGS = logging-only thinkqe.py arguments; they do not change retrieval results, so no ETAG / folder change, e.g.
+#   EVAL_ARGS='--log_trajectory true --top_passages_format docids --top_passages_k 100'
+EVAL_ARGS=${EVAL_ARGS:-}
+eval "EVAL_ARR=($EVAL_ARGS)"
+OUT=$WORK/outputs/${DATASET}_$(basename "$MODEL")${TAG}
+echo "Dataset=$DATASET  Model=$MODEL  Batch=$BATCH  Seed=$SEED  Early stopping=${EARLY_STOPPING:-off}  Extra=[$EXTRA]  Eval=[$EVAL_ARGS]  Resume=${RESUME:-false}  Output=$OUT"
+nvidia-smi || true   # CPU jobs have no GPU
+
+python "$ENTRY_POINT" \
+    --expansion_method thinkqe \
+    --threads 16 --batch-size 128 \
+    "${DATA_ARGS[@]}" \
+    --answer_key contents \
+    --bm25 --disable_bm25_param \
+    --trec_python_path "$(which python)" \
+    --generation_model "$MODEL" \
+    --num_interaction ${NUM_INTERACTION} \
+    --keep_passage_num ${KEEP_PASSAGE_NUM} \
+    --gen_num ${GEN_NUM} \
+    --use_passage_filter ${USE_PASSAGE_FILTER} \
+    --output_dir "$OUT" \
+    --overwrite_output_dir \
+    --temperature 0.7 \
+    --write_top_passages \
+    --accumulate ${ACCUMULATE} \
+    --batch_generation ${BATCH} \
+    --seed ${SEED} \
+    ${EXTRA_ARR[@]+"${EXTRA_ARR[@]}"} \
+    ${EVAL_ARR[@]+"${EVAL_ARR[@]}"} \
+    "${STOPPING_ARGS[@]}" "${RESUME_ARGS[@]}"
+
+# Record the run's extra arguments (read by collect_results.py, e.g. --num_interaction 1)
+echo "$EXTRA" > "$OUT/extra_args.txt"
+echo "=== Final metrics ==="
+if [ -n "$EARLY_STOPPING" ]; then
+  cat "$OUT/final_result_retrieval.trec.metrics.json"
+else
+  cat "$(ls "$OUT"/bm25-aug*_result_retrieval.trec.metrics.json | sort -V | tail -1)"
+fi
+
+if [ "$DATASET" = "browsecomp" ]; then
+  # Same metrics against the gold qrels (evidence documents that contain the answer), every round
+  python - "$OUT" "$BC/qrels_gold.tsv" <<'PY'
+import glob, json, sys
+from utils.eval_utils import TrecEvaluator
+out, qrels = sys.argv[1], sys.argv[2]
+ev = TrecEvaluator(sys.executable)
+for trec in sorted(glob.glob(f"{out}/bm25-aug*_result_retrieval.trec")):
+    m = ev.predefined_browsecomp_trec(qrels, trec)
+    json.dump(m, open(trec + ".metrics_gold.json", "w"))
+    print("gold", trec.split("/")[-1], json.dumps(m))
+PY
+fi
