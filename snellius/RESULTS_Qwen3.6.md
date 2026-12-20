@@ -13,6 +13,7 @@ Status 2026-12-03: all runs finished, including the BrowseComp-Plus RAG evaluati
   - Ablations, query weight λ, pairwise model tests and compute are in section 1b.
   - All of these are taken from the paper draft.
 - **Retrieval-dynamics analysis of the local-model runs (no API):** section 2c, taken from the paper draft.
+- **Adaptive stopping (AdaThinkQE):** ranx Fisher randomization tests on nDCG@10 against ThinkQE's final round, computed from araudvee's matched replays with local Qwen3.6-27B-FP8 (2026-12-16); see section 2f.
 
 All numbers are from one run with seed 0. The API seed is best-effort, so reruns are not bit-identical.
 
@@ -347,6 +348,37 @@ What the table shows:
 - **Deep recall:** R@1000 falls as the accumulated expansions drift. Gold R@1000 drops from 17.7 after round 1 to 16.1, and evidence R@1000 from 13.7 to 12.2.
 - **Smoke run:** the 20-query run `browsecomp_DeepSeek-R1-0528-Qwen3-8B__smoke20_batched_s0` (jobs 29331147 and 29339037) was only a pipeline check. Its metrics are averaged over all 830 queries, so they are not meaningful.
 
+### Do rounds 2–3 find new evidence? (BrowseComp-Plus, from the run logs)
+This is the counterpart of the CRUX analysis in section 2d, with evidence documents in place of nuggets.
+- **Script:** `python snellius/browsecomp_rounds.py`.
+- **Output:** `outputs/browsecomp_rounds_examples.md`. It contains full tables and, per example query, the passages read, the expansions, the new evidence passages and the line in `trajectory.jsonl`.
+- **The output file is private:** it holds BrowseComp-Plus queries, answers and passages, so it sits in the gitignored `outputs/` with mode 600 and must not be committed. This report gives only aggregate numbers and query ids.
+
+| Round step | Evidence docs in top 10: gained / lost | Evidence R@10 (p) | Gold R@10 (p) | Evidence docs in top 100: gained / lost |
+|---|---|---|---|---|
+| 0 → 1 | +33 / −29 | −0.04 (0.85) | +0.52 (0.20) | +77 / −65 |
+| 1 → 2 | +12 / −8 | +0.10 (0.33) | +0.24 (0.33) | +39 / −34 |
+| 2 → 3 | +10 / −5 | +0.15 (0.22) | +0.31 (0.19) | +32 / −18 |
+
+p: paired randomisation test over the 830 queries, uncorrected. No step is significant, unlike round 1 on CRUX.
+
+- **The feedback loop rarely starts.**
+  - ThinkQE learns from the top 5 passages, and on BrowseComp-Plus these almost never contain evidence. The LLM reads 0.05 evidence documents per query in round 1; only 40 of 830 queries read any, falling to 26 in round 2 and 19 in round 3.
+  - Rounds 2–3 bring 14 evidence documents into the top 10 that no earlier round had, in 14 queries; 7 of them are gold. Only 3 come from a round in which the LLM read evidence.
+- **Two queries show the full loop:**
+  - **Query 383.** BM25 has one evidence document, at rank 59. Round 1 (no evidence read) moves evidence to ranks 4 and 6. Round 2 reads those two documents, and evidence ranks become 1, 3 and 5. The gold document never reaches the top 100.
+  - **Query 978.** Round 1 reads one evidence document (BM25 rank 3). Evidence then fills ranks 1 and 2, and the gold document climbs from 21 to 10 to 9.
+- **The answer comes from passages, not from the model's knowledge.**
+  - An expansion contains the gold answer in only 9–12 queries per round. In most of these, the LLM had read a gold document that BM25 already had in the top 10: 9 of 11 in round 1.
+  - In the 10 queries where the answer appears without a gold document read or ranked before, the gold document never enters the top 10.
+- **Gradual climbs without feedback.** In queries 371, 587 and 715, the gold document rises round by round (587: 33 → 21 → 7; 715: absent → 3), although the LLM reads no evidence. Accumulated expansions shift the BM25 query.
+- **Losses from accumulation.** In queries 15, 397 and 728, BM25 ranks the gold document first, and the LLM reads it in round 1. In 397 it even writes the answer. By round 3 the gold document has fallen to rank 21, 12 and 11: the accumulated expansions dilute the original query. 3 queries have a gold document in the top 10 for the first time in round 3, and 3 that had one after round 1 lose it. Overall, gold R@10 changes by +0.55 from round 1 to 3 (p = 0.08).
+- **No cut-off traces:** all 4,980 generations finished with `stop` and have the `</think>` split. The CRUX failure mode does not occur here.
+- **Conclusion.**
+  - On BrowseComp-Plus, ThinkQE's rounds change very little. The mechanism works as on CRUX (read evidence → better query → more evidence), but it needs evidence in the top 5 to start, and BM25 provides that for under 5% of queries.
+  - Most changes are slow drifts of documents up or down the ranking caused by accumulation, with gains and losses of similar size.
+  - Single seed; with gains in 14 of 830 queries, none of the differences is significant.
+
 ### BrowseComp-Plus RAG answer evaluation (Qwen3.6 answers, gpt-oss-120b judge; all 830 queries)
 
 Does ThinkQE's ranking help a reader answer the question? The same reader answers from three inputs: the top 5 documents of the run above (round 3), the BM25 top 5 (round 0, identical to the BrowseComp-Plus BM25 baseline), or no documents.
@@ -379,8 +411,10 @@ Accuracy by whether the documents contain the answer:
 | ThinkQE top 5 | 33 | 39.4 (13) | 797 | 1.1 |
 
 What the tables show:
-- **Documents help, ThinkQE's ranking does not add to it here.** Both rankings double the closed-book accuracy (22 vs 10 correct, p = 0.023), but ThinkQE and BM25 tie at 22 correct, and only 10 of those queries are the same.
-- **The answer has to be in the documents.** With a gold document in the top 5, the reader answers 39–50% correctly; without one, about 1%. ThinkQE puts a gold document in the top 5 for 33 queries instead of 24, but converts fewer of them (13 vs 12 correct), so its retrieval gain does not reach the answer.
+- **Documents help; ThinkQE's ranking does not change overall accuracy.** Both rankings double the closed-book accuracy (22 vs 10 correct, p = 0.023), but ThinkQE and BM25 tie at 22 correct, and only 10 of those queries are the same.
+- **The answer has to be in the documents.** With a gold document in the top 5, the reader answers 39–50% correctly; without one, about 1%. ThinkQE puts a gold document in the top 5 for 33 queries instead of 24 (17 gained, 8 lost).
+  - **Where the rankings differ, the gain reaches the answers.** In the 17 queries where only ThinkQE's top 5 contains a gold document, ThinkQE gets 6 correct against 0 for BM25. In the 8 where only BM25's top 5 contains one, BM25 gets 4 correct against 1 for ThinkQE.
+  - **Why accuracy still ties.** That net gain of 3 is lost in the 789 queries with no gold document in either top 5, where correct answers come from luck or memory (10 vs 8). Overall accuracy is too coarse to show a retrieval gain that affects 25 of 830 queries; see `snellius/README_BROWSECOMP.md`.
 - **Hard benchmark for this reader.** Qwen3.6 reasons for 11–12K tokens per answer on average, and 8–9% of answers hit the 32K cap and come back empty. For context, BrowseComp-Plus reports 3.5% for Qwen3-32B and 28.7% for gpt-oss-120b as search agents with BM25; those agents search several times, while this setup reads one fixed top 5, so the numbers are not directly comparable.
 - **Overconfident.** Mean confidence is about 65% at 1–3% accuracy, so the calibration error is 56–60.
 - **Citations:** about 14% of cited documents are evidence documents, and the citations cover about 1% of all evidence documents.
@@ -525,12 +559,42 @@ What the tables show:
 - **Coverage gain over BM25:** the final round adds +12.7 (MultiNews) and +12.5 (DUC04) α-nDCG@20, and +11.0 and +8.5 StRec@20.
 - **Against reranking BM25:** ThinkQE beats the Qwen3 reranker on both sets. Against Rank1, a reasoning reranker, it is ahead on MultiNews (α-nDCG@20 59.6 vs 57.0) and level on DUC04 (60.1 vs 61.6), with higher StRec@20 on both. Its R@100 is far higher, because expansion changes which documents are retrieved, while reranking only reorders BM25's top 100.
 - **Against dense retrieval:** ThinkQE stays behind Qwen3-8B dense retrieval by 5.2 (MultiNews) and 5.1 (DUC04) α-nDCG@20.
-- **Rounds:** almost all of the gain comes in round 1. On MultiNews rounds 2–3 add +1.8 α-nDCG@20; on DUC04 they lose 1.1, as accumulated expansions drift.
+- **Rounds:** almost all of the gain comes in round 1. On MultiNews rounds 2–3 add +1.8 α-nDCG@20 (p = 0.011). On DUC04 they lose 1.1 (p = 0.80), but this is not drift: one topic with a cut-off reasoning trace causes the whole loss (see "Do rounds 2–3 find new nuggets?" below).
 - **Generation:** 900 generations in total: 9 hit the length limit, and 9 have no `</think>` split. The filter skipped 857 (MultiNews) and 435 (DUC04) documents, and the LLM never read below rank 12.
 - **API usage:** 896 requests, 0.68M prompt and 3.22M completion tokens, 22 retries (all on MultiNews).
 - **Caveats:** the topics are news events from 1990s–2010s that the LLM may know. Some reasoning traces call the retrieved passages "outdated" and draw on the model's own knowledge. The qrels are LLM-made, and the topic sets are small (50 topics for DUC04), so differences of 1–2 points are within noise.
 
 Reproduce: `python snellius/coverage_eval.py rounds $WORK/outputs/crux_*_Qwen3.6__batched_s0` (setup: `snellius/README_SNELLIUS.md`, "CoverageBench CRUX").
+
+### Do rounds 2–3 find new nuggets? (CRUX, from the run logs)
+A nugget counts as covered when a passage in the top 20 supports it. Full tables, every topic with log pointers, expansions and passage text: `snellius/crux_rounds_examples.md`, generated by `python snellius/crux_rounds.py`.
+
+| Round step | MultiNews: nuggets gained / lost | MultiNews: α-nDCG@20 (p) | DUC04: nuggets gained / lost | DUC04: α-nDCG@20 (p) |
+|---|---|---|---|---|
+| 0 → 1 | +93 / −17 | +10.8 (<0.001) | +93 / −18 | +13.6 (<0.001) |
+| 1 → 2 | +16 / −3 | +1.5 (0.011) | +11 / −25 | −1.0 (0.87) |
+| 2 → 3 | +5 / −5 | +0.3 (0.49) | +5 / −7 | −0.1 (0.83) |
+
+p: paired randomisation test over topics, uncorrected.
+
+- **Few new nuggets after round 1.**
+  - Rounds 2–3 bring in 13 of 784 nuggets on MultiNews (8 topics) and 10 of 711 on DUC04 (4 topics) that were not in the top 20 of rounds 0–1. Only 3 of them first appear in round 3.
+  - The LLM reads less new information each round. With the filter it reads deeper in the ranking (deepest rank 5 → 8 → 10), and the nuggets in passages it had not read before fall from 382 to 149 to 21 (MultiNews) and from 305 to 134 to 30 (DUC04).
+- **How the 23 new nuggets arise:**
+  - **The intended mechanism, once.** In multi_news-test-1942 (a UK hospital sued after a staff error), round 1 read no relevant passage and described the wrong case ("Royal Cornwall… retained surgical swab"). Its generic negligence wording still lifted two right passages into the top 5 (ranks 11 → 1 and >100 → 5). Round 2 read them, took the case's names from them ("Salford Royal… William Hannah"), and retrieved 5 new nuggets: coverage went from 5/10 to 10/10, and α-nDCG@20 from 36.8 to 73.0.
+  - **Recovery from a bad round 1.** multi_news-test-4722 shows the same correction without new nuggets: round 1 invents "Snoqualmie… December 18, 2023", and round 2 corrects to "DuPont… December 18, 2017… 80 mph" and regains 4 nuggets BM25 already had.
+  - **Another sample, not feedback.** 10 nuggets come from rounds in which the LLM read no relevant passage. For example, in duc04-test-7 a reworded description of the 1998 budget talks matched one passage at rank 15 with 6 nuggets.
+  - **Rank cut-off effects.** 17 of the 23 come from passages at ranks 15–20, and 3 are lost again in round 3.
+- **Why DUC04 round 1 beats round 3.** In duc04-test-12 (Gaza airport) one round-2 sample hit the 32K-token limit without `</think>`.
+  - `extract_answer` ([thinkqe.py:68](../thinkqe.py#L68)) then returns the whole 15,725-word reasoning trace, which becomes part of the BM25 query.
+  - α-nDCG@20 falls from 83.5 to 0. Accumulation keeps the trace in the query, so round 3 stays at 0.
+  - 7 topics have such an expansion (4 MultiNews, 3 DUC04). Without them, α-nDCG@20 per round (0/1/2/3) is 46.6 / 59.9 / 60.6 / 60.5 on DUC04 and 47.9 / 59.2 / 61.0 / 61.3 on MultiNews.
+  - The original code handles a truncated local generation the same way. Dropping samples with `finish_reason = length` would avoid it.
+- **Harm without a cut-off.** In duc04-test-10 the round-3 expansion moves the 1998 fire to "2003… Göta Theatre" and loses a nugget found in round 2.
+- **Conclusion.**
+  - On CRUX, one round gives almost all of the coverage gain. Rounds 2–3 add new nuggets mainly when round 1 got the event wrong and the retrieved text corrects it, which happens rarely.
+  - Otherwise, later rounds work like extra samples, and their gains are about as large as the losses from cut-off traces.
+  - Single seed; the qrels are per source cluster, so passages about the same event from another cluster count as non-relevant.
 
 ### CRUX RAG report evaluation (all 150 topics)
 Qwen3.6 writes a ~300-word report from the request and 20 passages. gpt-oss-120b then rates, per sub-question, whether the report answers it (CRUX's 0–5 answerability prompt).
@@ -615,6 +679,69 @@ What it shows:
 - **Small topic set:** with 25 topics the CIs span about ±7 points.
 
 RAG jobs: 29947778, plus 30023152, which reran the BM25 condition after a 45-minute proxy outage had stopped it. Setup: section 3; data: `snellius/prepare_cast.sh`.
+
+## 2f. Adaptive stopping (AdaThinkQE): significance tests on BRIGHT (nDCG@10)
+
+**The stopping rules.** AdaThinkQE (Alex Raudvee, branch `origin/extensions/adaptive_rounds`, `adathinkqe.py`) stops a query's expansion early once a stopping signal says more rounds would add little:
+- **Ranking convergence:** top-10 Jaccard with the previous round ≥ t.
+- **Lexical information gain:** BM25-IDF-weighted share of new terms ≤ t.
+- **Semantic novelty:** embedding novelty of the newly retrieved top-10 passages ≤ t, using Reason-Embed vectors.
+
+A rule stops at the first of rounds 1–2 that qualifies; otherwise the query runs all 3 rounds.
+
+**The data: matched replays.** These are not the Qwen3.6 API runs from section 1. All results here are replays on one set of saved trajectories, made with the local model:
+- seven fixed-3-round ThinkQE runs with **Qwen3.6-27B-FP8**, run locally with seed 0 (araudvee);
+- for each rule and threshold, each query gets the ranking of the round where it would have stopped;
+- so every row ranks the same queries from the same expansions, and the test is fully paired.
+
+**The test.**
+- ranx 0.3.21 Fisher randomization test against **Fixed R3**, which is ThinkQE's final round on the same trajectories;
+- two-sided, paired per query, all 749 queries pooled, 100,000 permutations;
+- Holm correction across the 7 comparisons in the main table.
+
+The nDCG@10 column averages the 7 domains equally, as araudvee's report does. Averaging over all 749 queries instead gives about 0.2 higher for every row, with the same differences.
+
+| System | nDCG@10 | Δ vs R3 | Avg rounds | Rounds saved | Queries better/tie/worse vs R3 | p | p (Holm) |
+|---|---|---|---|---|---|---|---|
+| BM25 (round 0) | 17.20 | −20.81 | 0 | 100% | 44/296/409 | <0.00001 | — |
+| Fixed R1 | 37.15 | −0.86 | 1.00 | 66.7% | 136/442/171 | **0.024** | 0.17 |
+| Fixed R2 | 37.93 | −0.08 | 2.00 | 33.3% | 92/545/112 | 0.64 | 1.00 |
+| **Fixed R3 (ThinkQE final, control)** | **38.01** | — | 3.00 | 0% | — | — | — |
+| Ranking ≥ 0.80 | 37.72 | −0.29 | 2.28 | 24.1% | 63/608/78 | 0.085 | 0.51 |
+| Lexical ≤ 0.50 | 37.88 | −0.13 | 2.20 | 26.5% | 76/582/91 | 0.47 | 1.00 |
+| Semantic ≤ 0.050 | 37.99 | −0.02 | 2.41 | 19.6% | 50/646/53 | 0.87 | 1.00 |
+| Semantic ≤ 0.125 | 37.76 | −0.25 | 1.62 | 46.1% | 110/510/129 | 0.39 | 1.00 |
+| Semantic ≤ 0.150 | 37.52 | −0.49 | 1.44 | 52.2% | 114/489/146 | 0.13 | 0.66 |
+
+Other thresholds highlighted in araudvee's report. None is significant, even before correction:
+
+| Rule | Thresholds: Δ vs R3 (rounds saved, p) |
+|---|---|
+| Ranking ≥ | 0.40: −0.42 (43.3%, 0.12) · 0.50: −0.42 (38.3%, 0.066) · 0.65: −0.18 (32.7%, 0.35) · 0.90: +0.02 (9.1%, 0.99) |
+| Lexical ≤ | 0.35: −0.03 (3.9%, 0.51) · 0.38: −0.05 (7.3%, 0.50) · 0.40: −0.15 (11.0%, 0.12) · 0.45: −0.15 (20.0%, 0.37) · 0.55: −0.14 (31.0%, 0.44) |
+| Semantic ≤ | 0.000: +0.05 (13.1%, 0.87) · 0.025: +0.03 (14.6%, 0.93) · 0.075: −0.16 (28.6%, 0.46) · 0.100: −0.21 (38.2%, 0.42) |
+
+The live run is araudvee's real AdaThinkQE run with ranking convergence ≥ 0.80. It generated its own expansions, so it is not matched to the replays. It scores 38.55 nDCG@10 (+0.54 vs R3, 2.29 rounds, p = 0.15).
+
+What it shows:
+- **No significant loss.** No adaptive rule is significantly worse than running all 3 rounds, even before correction. The best trade-offs are Semantic ≤ 0.050 (−0.02 for 19.6% fewer rounds) and Lexical ≤ 0.50 (−0.13 for 26.5% fewer). Semantic ≤ 0.125 saves almost half the rounds for −0.25.
+- **Stopping everyone after round 1 does hurt:** −0.86, p = 0.024, though it doesn't survive Holm (0.17). The adaptive rules recover most of that loss at similar or smaller savings, because they stop only the queries whose signal says they have converged.
+- **Most queries don't change.** Between 489 and 646 of the 749 queries keep exactly the same top-10 score as R3.
+- **Domain differences.** Testing per domain (uncorrected), the losses concentrate in stackoverflow and sustainable_living. Ranking ≥ 0.80 has p = 0.014 and 0.030 there. With 7 domains × 20 systems, some p < 0.05 are expected by chance. The full per-domain table is in `fisher_ndcg10.md`.
+
+**Caveat: thresholds were chosen on the same queries.**
+- The thresholds come from a sweep on these same 749 queries and one seed, so these p-values are optimistic for the adaptive rules.
+- Each rule has a single threshold and the signals themselves use no relevance labels, so the bias is probably small. A held-out check is still needed before claiming "no loss":
+  - choose a threshold to meet a fixed compute budget, without labels;
+  - leave-one-domain-out selection;
+  - or a new seed or dataset.
+
+Nothing was regenerated; only the saved rankings were re-scored. As a check, the rebuilt runs reproduce araudvee's logged values exactly:
+- per-query nDCG@10 of every round;
+- stop counts and nDCG for all 18 thresholds;
+- the live run's per-domain metrics.
+
+Setup: section 3. Files: section 4.
 
 ## 3. Evaluation setup
 
@@ -705,6 +832,20 @@ RAG jobs: 29947778, plus 30023152, which reran the BM25 condition after a 45-min
 - **Plain-text fix:** this index stores plain text, not JSON, so `thinkqe.py` (`passage_text`) and `check_trajectory.py` now use the stored text as is when it is not a JSON object. Indexes that store JSON are unaffected.
 - **Settings:** `--max_demo_len 512`; otherwise as above.
 
+### Adaptive-stopping significance tests (`snellius/adaptive_stat_tests.py`, `snellius/adaptive_stat_tests.job`)
+- **Sources:** all in `/scratch-shared/araudvee/thinkqe/` (readable by scur0920 through an ACL).
+  - Rankings: `outputs/<domain>_Qwen3.6-27B-FP8__ada-lexical-information-gain_lig010-r3_batched_s0/bm25-aug{0..3}_result_retrieval.trec`. These are the fixed-3-round trajectories; their 0.10 lexical threshold never fired.
+  - Per-query stopping signals: `analysis/bright_{ranking_convergence,lexical_gain,semantic_novelty}/query_{jaccard,gains,novelty}.csv`.
+  - Live run: `outputs/<domain>_Qwen3.6-27B-FP8__ada-ranking-convergence_j080-r3_batched_s0/final_result_retrieval.trec`.
+- **Qrels and nDCG@10:** `bright/data/pyserini_qrels/<domain>.tsv`, scored as the repo's BRIGHT evaluation does (trec_eval `ndcg_cut.10`, no excluded ids). Documents are ordered as trec_eval does (score descending, then docid descending), and ranx scores the top 10.
+- **Test:** `ranx.statistical_tests.fisher_randomization_test`, the test behind `ranx.compare(stat_test="fisher")`.
+  - Each system against Fixed R3: pooled over 749 queries, and per domain.
+  - 100,000 permutations, seed 42.
+  - ranx runs the permutations in parallel with numba, so the seed does not make runs bit-identical. p varies by about ±0.002 between runs.
+  - Holm correction is applied within the main table and, separately, within the other thresholds.
+- **Environment:** `ranx==0.3.21` in `thinkqe_qwen3` (`snellius/requirements_qwen3.txt`). Installing it added packages only.
+- **Run:** `sbatch snellius/adaptive_stat_tests.job`. It takes about 2 minutes on the `cbuild` partition; the current budget does not include `genoa`. Job 30662200.
+
 ## 4. Where everything is (Snellius, readable by everyone)
 
 Root: `/scratch-shared/scur0920/thinkqe/outputs/`
@@ -728,6 +869,7 @@ Root: `/scratch-shared/scur0920/thinkqe/outputs/`
 | CAsT 2020 | `cast2020_Qwen3.6__batched_s0/` | 29947754 |
 | CoverageBench RAG evaluation logs | `_logs/crux_rag_29875445.out` (CRUX-MultiNews), `_logs/crux_rag_29875447.out` (CRUX-DUC04), `_logs/crux_rag_29947778.out` and `_logs/crux_rag_30023152.out` (CAsT) | |
 | BRIGHT RAG evaluation logs | `_logs/rag_eval_29425767.out` (ThinkQE, 4 domains), `_logs/rag_eval_29461415.out` (ThinkQE: earth_science, economics, psychology), `_logs/rag_eval_29617036.out` (BM25 baseline), `_logs/rag_eval_29617116.out` (closed-book baseline) | |
+| Adaptive-stopping significance tests (section 2f) | `adaptive_stat_tests/`: `fisher_ndcg10.md` (all tables, per-domain p, validation, ranx report), `fisher_ndcg10.csv`, `per_query_ndcg10.csv` (per-query nDCG@10 and stop round for every system), `runs/*.trec` (top-100 ranking of each system), `config.json` | 30662200 |
 
 `_logs/` also holds the logs of the first BRIGHT attempts, which failed on proxy errors (jobs 29421416–22 and 29424040), and of the DL19 smoke test (29396203).
 
