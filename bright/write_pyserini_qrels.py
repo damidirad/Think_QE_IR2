@@ -7,7 +7,7 @@ from datasets import load_dataset
 from tqdm import tqdm
 import os
 
-bright_queries = load_dataset("xlangai/BRIGHT", 'examples')
+bright_queries = load_dataset("xlangai/BRIGHT", 'examples', revision=os.environ.get("BRIGHT_REVISION"))
 splits = list(bright_queries.keys())
 
 os.makedirs('data/pyserini_qrels', exist_ok=True)

@@ -8,7 +8,7 @@ import json
 from tqdm import tqdm
 import os
 
-bright_corpus = load_dataset("xlangai/BRIGHT", 'documents')
+bright_corpus = load_dataset("xlangai/BRIGHT", 'documents', revision=os.environ.get("BRIGHT_REVISION"))
 splits = list(bright_corpus.keys())
 print(splits)
 
