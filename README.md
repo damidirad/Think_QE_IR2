@@ -99,3 +99,22 @@ Expected nDCG@10 (×100, mean ± SD over three seeds):
 - **Qwen3-14B on Stack Overflow.** The original paper reports 16.1. We get 28.6. This one cell accounts for the whole difference in the BRIGHT average.
 - **Phi-4-reasoning** ends its reasoning with `</think>` and no newline. With the original parser, the whole reasoning trace becomes the expansion. `reproduce_main.sh` applies `--think_split "</think>"` to this model automatically.
 - **TREC DL topics and qrels.** Pyserini 0.22.1 tries to download them from an Anserini URL that no longer exists. `download.sh` places them in Pyserini's cache first.
+## Extensions and supplementary material
+
+In addition to the reproduction experiments described above,
+our submission investigates extended evaluation benchmarks,
+retrieval dynamics, query difficulty and adaptive stopping.
+
+| Component | Documentation |
+|---|---|
+| Extended experimental results | [Results overview](adaptive_stopping/ALL_RESULTS.MD) |
+| Retrieval behaviour and query difficulty | [Analysis overview](retrieval_behavior_analysis/README.md) |
+| TREC DL19 and DL20 retrieval dynamics | [Results](retrieval_behavior_analysis/retrieval_dynamics_comp/README.md) |
+| BRIGHT retrieval dynamics | [Results](retrieval_behavior_analysis/retrieval_dynamics_bright/README.md) |
+| Query difficulty and stopping oracles | [Results](retrieval_behavior_analysis/query_difficulty_analysis/README.md) |
+| Query accumulation ablation | [Results](retrieval_behavior_analysis/retrieval_dynamics_comp/extensions/accumulation_ablation/README.md) |
+| Adaptive stopping (AdaThinkQE) | [Implementation and documentation](adaptive_stopping/README.md), [Experimental results](adaptive_stopping/snellius/ADATHINKQE_BRIGHT_RESULTS.md) |
+
+These documents provide the additional experimental configurations,
+statistical analyses, figures, processed results and reproducibility
+instructions supporting the extensions in the report.
