@@ -1,0 +1,8 @@
+run_label,model,split,queries,round_0_ndcg_at_10,round_1_ndcg_at_10,round_2_ndcg_at_10,round_3_ndcg_at_10,source_directory
+ThinkQE (fixed 3 rounds),Qwen/Qwen3.6-27B-FP8,biology,103,18.45,55.78999999999999,56.43,56.169999999999995,/scratch-shared/araudvee/thinkqe/outputs/biology_Qwen3.6-27B-FP8__ada-lexical-information-gain_lig010-r3_batched_s0
+ThinkQE (fixed 3 rounds),Qwen/Qwen3.6-27B-FP8,earth_science,116,28.449999999999996,58.10999999999999,59.0,58.919999999999995,/scratch-shared/araudvee/thinkqe/outputs/earth_science_Qwen3.6-27B-FP8__ada-lexical-information-gain_lig010-r3_batched_s0
+ThinkQE (fixed 3 rounds),Qwen/Qwen3.6-27B-FP8,economics,103,16.45,28.73,28.98,28.9,/scratch-shared/araudvee/thinkqe/outputs/economics_Qwen3.6-27B-FP8__ada-lexical-information-gain_lig010-r3_batched_s0
+ThinkQE (fixed 3 rounds),Qwen/Qwen3.6-27B-FP8,psychology,101,13.420000000000002,39.23,38.98,38.67,/scratch-shared/araudvee/thinkqe/outputs/psychology_Qwen3.6-27B-FP8__ada-lexical-information-gain_lig010-r3_batched_s0
+ThinkQE (fixed 3 rounds),Qwen/Qwen3.6-27B-FP8,robotics,101,10.91,20.53,22.14,21.64,/scratch-shared/araudvee/thinkqe/outputs/robotics_Qwen3.6-27B-FP8__ada-lexical-information-gain_lig010-r3_batched_s0
+ThinkQE (fixed 3 rounds),Qwen/Qwen3.6-27B-FP8,stackoverflow,117,16.6,29.599999999999998,31.269999999999996,32.190000000000005,/scratch-shared/araudvee/thinkqe/outputs/stackoverflow_Qwen3.6-27B-FP8__ada-lexical-information-gain_lig010-r3_batched_s0
+ThinkQE (fixed 3 rounds),Qwen/Qwen3.6-27B-FP8,sustainable_living,108,16.13,28.060000000000002,28.7,29.57,/scratch-shared/araudvee/thinkqe/outputs/sustainable_living_Qwen3.6-27B-FP8__ada-lexical-information-gain_lig010-r3_batched_s0

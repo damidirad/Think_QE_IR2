@@ -1,0 +1,226 @@
+dataset,round,feature,group,domain,n,mean_gain
+bright,1,overlap,"(-0.001, 0.2]",biology,45,2.6124444444444443
+bright,1,overlap,"(-0.001, 0.2]",earth_science,46,2.4845652173913035
+bright,1,overlap,"(-0.001, 0.2]",economics,31,1.3119354838709676
+bright,1,overlap,"(-0.001, 0.2]",psychology,48,2.269583333333333
+bright,1,overlap,"(-0.001, 0.2]",robotics,37,1.9324324324324325
+bright,1,overlap,"(-0.001, 0.2]",stackoverflow,50,1.7205999999999995
+bright,1,overlap,"(-0.001, 0.2]",sustainable_living,40,1.3724999999999994
+bright,1,overlap,"(0.2, 0.6]",biology,44,-0.46727272727272795
+bright,1,overlap,"(0.2, 0.6]",earth_science,58,-1.4667241379310352
+bright,1,overlap,"(0.2, 0.6]",economics,58,0.06396551724137824
+bright,1,overlap,"(0.2, 0.6]",psychology,44,0.4409090909090899
+bright,1,overlap,"(0.2, 0.6]",robotics,48,2.828333333333333
+bright,1,overlap,"(0.2, 0.6]",stackoverflow,47,-0.47999999999999976
+bright,1,overlap,"(0.2, 0.6]",sustainable_living,52,1.2236538461538453
+bright,1,overlap,"(0.6, 1.0]",biology,14,0.6292857142857129
+bright,1,overlap,"(0.6, 1.0]",earth_science,12,-3.3366666666666647
+bright,1,overlap,"(0.6, 1.0]",economics,14,-4.755
+bright,1,overlap,"(0.6, 1.0]",psychology,9,0.07777777777777777
+bright,1,overlap,"(0.6, 1.0]",robotics,16,-2.5625
+bright,1,overlap,"(0.6, 1.0]",stackoverflow,20,2.471000000000001
+bright,1,overlap,"(0.6, 1.0]",sustainable_living,16,1.015625
+bright,1,lexical_novelty,"(0.517, 0.863]",biology,13,2.2623076923076897
+bright,1,lexical_novelty,"(0.517, 0.863]",earth_science,17,-1.1417647058823506
+bright,1,lexical_novelty,"(0.517, 0.863]",economics,23,0.21826086956521734
+bright,1,lexical_novelty,"(0.517, 0.863]",psychology,29,-0.17655172413793147
+bright,1,lexical_novelty,"(0.517, 0.863]",robotics,53,1.601320754716981
+bright,1,lexical_novelty,"(0.517, 0.863]",stackoverflow,97,1.2846391752577317
+bright,1,lexical_novelty,"(0.517, 0.863]",sustainable_living,18,0.03277777777777614
+bright,1,lexical_novelty,"(0.863, 0.909]",biology,41,0.15439024390243913
+bright,1,lexical_novelty,"(0.863, 0.909]",earth_science,51,0.12666666666666554
+bright,1,lexical_novelty,"(0.863, 0.909]",economics,41,-0.7992682926829269
+bright,1,lexical_novelty,"(0.863, 0.909]",psychology,35,1.6385714285714272
+bright,1,lexical_novelty,"(0.863, 0.909]",robotics,29,0.9555172413793099
+bright,1,lexical_novelty,"(0.863, 0.909]",stackoverflow,14,0.4707142857142865
+bright,1,lexical_novelty,"(0.863, 0.909]",sustainable_living,38,0.9205263157894732
+bright,1,lexical_novelty,"(0.909, 0.975]",biology,49,1.4299999999999993
+bright,1,lexical_novelty,"(0.909, 0.975]",earth_science,48,0.044374999999999276
+bright,1,lexical_novelty,"(0.909, 0.975]",economics,39,0.14256410256410115
+bright,1,lexical_novelty,"(0.909, 0.975]",psychology,37,2.0759459459459455
+bright,1,lexical_novelty,"(0.909, 0.975]",robotics,19,2.8252631578947365
+bright,1,lexical_novelty,"(0.909, 0.975]",stackoverflow,6,-3.0516666666666663
+bright,1,lexical_novelty,"(0.909, 0.975]",sustainable_living,52,1.907884615384615
+bright,1,semantic_novelty,"(-0.0009281000000000001, 0.0966]",biology,28,-0.9828571428571429
+bright,1,semantic_novelty,"(-0.0009281000000000001, 0.0966]",earth_science,38,-2.888947368421053
+bright,1,semantic_novelty,"(-0.0009281000000000001, 0.0966]",economics,52,-1.0267307692307692
+bright,1,semantic_novelty,"(-0.0009281000000000001, 0.0966]",psychology,36,0.7172222222222212
+bright,1,semantic_novelty,"(-0.0009281000000000001, 0.0966]",robotics,21,0.06095238095238103
+bright,1,semantic_novelty,"(-0.0009281000000000001, 0.0966]",stackoverflow,39,0.6869230769230769
+bright,1,semantic_novelty,"(-0.0009281000000000001, 0.0966]",sustainable_living,29,1.3313793103448266
+bright,1,semantic_novelty,"(0.0966, 0.177]",biology,33,0.983939393939393
+bright,1,semantic_novelty,"(0.0966, 0.177]",earth_science,42,1.0714285714285712
+bright,1,semantic_novelty,"(0.0966, 0.177]",economics,29,1.649999999999999
+bright,1,semantic_novelty,"(0.0966, 0.177]",psychology,26,0.42269230769230803
+bright,1,semantic_novelty,"(0.0966, 0.177]",robotics,41,2.7819512195121945
+bright,1,semantic_novelty,"(0.0966, 0.177]",stackoverflow,29,1.4144827586206892
+bright,1,semantic_novelty,"(0.0966, 0.177]",sustainable_living,42,1.063809523809523
+bright,1,semantic_novelty,"(0.177, 0.385]",biology,40,2.2937499999999993
+bright,1,semantic_novelty,"(0.177, 0.385]",earth_science,34,2.184411764705882
+bright,1,semantic_novelty,"(0.177, 0.385]",economics,19,1.755263157894735
+bright,1,semantic_novelty,"(0.177, 0.385]",psychology,38,2.4271052631578938
+bright,1,semantic_novelty,"(0.177, 0.385]",robotics,32,2.5493749999999995
+bright,1,semantic_novelty,"(0.177, 0.385]",stackoverflow,45,1.013777777777778
+bright,1,semantic_novelty,"(0.177, 0.385]",sustainable_living,35,1.559142857142857
+bright,1,combined_overlap_lexical,high_overlap_high_lexical,biology,38,0.07210526315789396
+bright,1,combined_overlap_lexical,high_overlap_high_lexical,earth_science,41,-1.9875609756097568
+bright,1,combined_overlap_lexical,high_overlap_high_lexical,economics,44,-1.3845454545454556
+bright,1,combined_overlap_lexical,high_overlap_high_lexical,psychology,32,0.10999999999999999
+bright,1,combined_overlap_lexical,high_overlap_high_lexical,robotics,13,2.8638461538461533
+bright,1,combined_overlap_lexical,high_overlap_high_lexical,stackoverflow,10,-1.831
+bright,1,combined_overlap_lexical,high_overlap_high_lexical,sustainable_living,48,0.9716666666666662
+bright,1,combined_overlap_lexical,high_overlap_low_lexical,biology,20,-0.7245000000000011
+bright,1,combined_overlap_lexical,high_overlap_low_lexical,earth_science,29,-1.5041379310344825
+bright,1,combined_overlap_lexical,high_overlap_low_lexical,economics,28,-0.06928571428571463
+bright,1,combined_overlap_lexical,high_overlap_low_lexical,psychology,21,0.7895238095238077
+bright,1,combined_overlap_lexical,high_overlap_low_lexical,robotics,51,1.1280392156862744
+bright,1,combined_overlap_lexical,high_overlap_low_lexical,stackoverflow,57,0.7924561403508777
+bright,1,combined_overlap_lexical,high_overlap_low_lexical,sustainable_living,20,1.6619999999999986
+bright,1,combined_overlap_lexical,low_overlap_high_lexical,biology,35,2.3548571428571425
+bright,1,combined_overlap_lexical,low_overlap_high_lexical,earth_science,32,3.4690624999999993
+bright,1,combined_overlap_lexical,low_overlap_high_lexical,economics,14,2.440714285714285
+bright,1,combined_overlap_lexical,low_overlap_high_lexical,psychology,17,4.225882352941177
+bright,1,combined_overlap_lexical,low_overlap_high_lexical,robotics,19,1.8236842105263158
+bright,1,combined_overlap_lexical,low_overlap_high_lexical,stackoverflow,4,0.0
+bright,1,combined_overlap_lexical,low_overlap_high_lexical,sustainable_living,27,2.397777777777778
+bright,1,combined_overlap_lexical,low_overlap_low_lexical,biology,10,3.513999999999998
+bright,1,combined_overlap_lexical,low_overlap_low_lexical,earth_science,14,0.23428571428571415
+bright,1,combined_overlap_lexical,low_overlap_low_lexical,economics,17,0.38235294117647134
+bright,1,combined_overlap_lexical,low_overlap_low_lexical,psychology,31,1.1967741935483864
+bright,1,combined_overlap_lexical,low_overlap_low_lexical,robotics,18,2.047222222222222
+bright,1,combined_overlap_lexical,low_overlap_low_lexical,stackoverflow,46,1.8702173913043472
+bright,1,combined_overlap_lexical,low_overlap_low_lexical,sustainable_living,13,-0.7569230769230783
+bright,2,overlap,"(-0.001, 0.8]",biology,46,-1.0793478260869558
+bright,2,overlap,"(-0.001, 0.8]",earth_science,50,0.24859999999999943
+bright,2,overlap,"(-0.001, 0.8]",economics,48,-0.8160416666666666
+bright,2,overlap,"(-0.001, 0.8]",psychology,60,-0.9189999999999998
+bright,2,overlap,"(-0.001, 0.8]",robotics,62,0.288870967741935
+bright,2,overlap,"(-0.001, 0.8]",stackoverflow,70,0.6775714285714285
+bright,2,overlap,"(-0.001, 0.8]",sustainable_living,57,-0.43052631578947365
+bright,2,overlap,"(0.8, 1.0]",biology,57,-0.0012280701754383834
+bright,2,overlap,"(0.8, 1.0]",earth_science,66,0.23090909090909104
+bright,2,overlap,"(0.8, 1.0]",economics,55,1.5592727272727278
+bright,2,overlap,"(0.8, 1.0]",psychology,41,-0.9465853658536583
+bright,2,overlap,"(0.8, 1.0]",robotics,39,1.662564102564102
+bright,2,overlap,"(0.8, 1.0]",stackoverflow,47,-0.3065957446808515
+bright,2,overlap,"(0.8, 1.0]",sustainable_living,51,0.04725490196078488
+bright,2,lexical_novelty,"(0.238, 0.41]",biology,26,-0.27576923076923
+bright,2,lexical_novelty,"(0.238, 0.41]",earth_science,40,-0.005249999999999766
+bright,2,lexical_novelty,"(0.238, 0.41]",economics,28,0.5860714285714288
+bright,2,lexical_novelty,"(0.238, 0.41]",psychology,18,-0.07777777777777832
+bright,2,lexical_novelty,"(0.238, 0.41]",robotics,39,0.36282051282051253
+bright,2,lexical_novelty,"(0.238, 0.41]",stackoverflow,73,-0.46493150684931506
+bright,2,lexical_novelty,"(0.238, 0.41]",sustainable_living,26,-0.35692307692307573
+bright,2,lexical_novelty,"(0.41, 0.466]",biology,35,-0.5271428571428557
+bright,2,lexical_novelty,"(0.41, 0.466]",earth_science,34,-0.12352941176470646
+bright,2,lexical_novelty,"(0.41, 0.466]",economics,37,1.230810810810812
+bright,2,lexical_novelty,"(0.41, 0.466]",psychology,37,-1.6640540540540547
+bright,2,lexical_novelty,"(0.41, 0.466]",robotics,39,1.3351282051282047
+bright,2,lexical_novelty,"(0.41, 0.466]",stackoverflow,30,2.0739999999999994
+bright,2,lexical_novelty,"(0.41, 0.466]",sustainable_living,37,0.1467567567567565
+bright,2,lexical_novelty,"(0.466, 0.699]",biology,42,-0.5738095238095243
+bright,2,lexical_novelty,"(0.466, 0.699]",earth_science,42,0.7638095238095234
+bright,2,lexical_novelty,"(0.466, 0.699]",economics,38,-0.40421052631578974
+bright,2,lexical_novelty,"(0.466, 0.699]",psychology,46,-0.6734782608695644
+bright,2,lexical_novelty,"(0.466, 0.699]",robotics,23,0.7186956521739127
+bright,2,lexical_novelty,"(0.466, 0.699]",stackoverflow,14,0.3385714285714278
+bright,2,lexical_novelty,"(0.466, 0.699]",sustainable_living,45,-0.4062222222222221
+bright,2,semantic_novelty,"(-0.0009437, 0.0658]",biology,8,-1.3537499999999987
+bright,2,semantic_novelty,"(-0.0009437, 0.0658]",earth_science,13,-1.0215384615384608
+bright,2,semantic_novelty,"(-0.0009437, 0.0658]",economics,17,-0.5047058823529406
+bright,2,semantic_novelty,"(-0.0009437, 0.0658]",psychology,18,-0.40333333333333166
+bright,2,semantic_novelty,"(-0.0009437, 0.0658]",robotics,12,0.9166666666666666
+bright,2,semantic_novelty,"(-0.0009437, 0.0658]",stackoverflow,24,-0.13458333333333364
+bright,2,semantic_novelty,"(-0.0009437, 0.0658]",sustainable_living,15,-0.3093333333333334
+bright,2,semantic_novelty,"(0.0658, 0.132]",biology,17,-0.8405882352941176
+bright,2,semantic_novelty,"(0.0658, 0.132]",earth_science,12,1.6199999999999992
+bright,2,semantic_novelty,"(0.0658, 0.132]",economics,15,0.2966666666666653
+bright,2,semantic_novelty,"(0.0658, 0.132]",psychology,17,2.162941176470588
+bright,2,semantic_novelty,"(0.0658, 0.132]",robotics,22,0.5549999999999987
+bright,2,semantic_novelty,"(0.0658, 0.132]",stackoverflow,9,0.9799999999999989
+bright,2,semantic_novelty,"(0.0658, 0.132]",sustainable_living,14,0.14357142857142996
+bright,2,semantic_novelty,"(0.132, 0.381]",biology,10,-0.605999999999999
+bright,2,semantic_novelty,"(0.132, 0.381]",earth_science,19,0.23999999999999835
+bright,2,semantic_novelty,"(0.132, 0.381]",economics,9,-0.40444444444444333
+bright,2,semantic_novelty,"(0.132, 0.381]",psychology,17,0.9029411764705882
+bright,2,semantic_novelty,"(0.132, 0.381]",robotics,20,-0.009499999999999975
+bright,2,semantic_novelty,"(0.132, 0.381]",stackoverflow,16,0.5887500000000006
+bright,2,semantic_novelty,"(0.132, 0.381]",sustainable_living,16,-0.9956250000000006
+bright,2,combined_overlap_lexical,high_overlap_high_lexical,biology,57,-0.9557894736842106
+bright,2,combined_overlap_lexical,high_overlap_high_lexical,earth_science,56,0.15428571428571486
+bright,2,combined_overlap_lexical,high_overlap_high_lexical,economics,49,-0.27714285714285714
+bright,2,combined_overlap_lexical,high_overlap_high_lexical,psychology,54,-0.693148148148147
+bright,2,combined_overlap_lexical,high_overlap_high_lexical,robotics,35,1.4517142857142855
+bright,2,combined_overlap_lexical,high_overlap_high_lexical,stackoverflow,19,1.2863157894736836
+bright,2,combined_overlap_lexical,high_overlap_high_lexical,sustainable_living,57,-0.424736842105263
+bright,2,combined_overlap_lexical,high_overlap_low_lexical,biology,40,0.031500000000001235
+bright,2,combined_overlap_lexical,high_overlap_low_lexical,earth_science,53,0.07924528301886738
+bright,2,combined_overlap_lexical,high_overlap_low_lexical,economics,45,1.3300000000000007
+bright,2,combined_overlap_lexical,high_overlap_low_lexical,psychology,33,0.8642424242424237
+bright,2,combined_overlap_lexical,high_overlap_low_lexical,robotics,49,0.45612244897959137
+bright,2,combined_overlap_lexical,high_overlap_low_lexical,stackoverflow,76,-0.2698684210526318
+bright,2,combined_overlap_lexical,high_overlap_low_lexical,sustainable_living,39,0.15179487179487205
+bright,2,combined_overlap_lexical,low_overlap_high_lexical,biology,5,0.7000000000000001
+bright,2,combined_overlap_lexical,low_overlap_high_lexical,earth_science,6,2.321666666666663
+bright,2,combined_overlap_lexical,low_overlap_high_lexical,economics,2,0.0
+bright,2,combined_overlap_lexical,low_overlap_high_lexical,psychology,10,-10.530999999999999
+bright,2,combined_overlap_lexical,low_overlap_high_lexical,robotics,9,-0.20777777777777778
+bright,2,combined_overlap_lexical,low_overlap_high_lexical,stackoverflow,6,2.623333333333333
+bright,2,combined_overlap_lexical,low_overlap_high_lexical,sustainable_living,9,0.16333333333333333
+bright,2,combined_overlap_lexical,low_overlap_low_lexical,biology,1,0.0
+bright,2,combined_overlap_lexical,low_overlap_low_lexical,earth_science,1,0.8999999999999999
+bright,2,combined_overlap_lexical,low_overlap_low_lexical,economics,7,0.045714285714285714
+bright,2,combined_overlap_lexical,low_overlap_low_lexical,psychology,4,5.067499999999998
+bright,2,combined_overlap_lexical,low_overlap_low_lexical,robotics,8,1.4324999999999988
+bright,2,combined_overlap_lexical,low_overlap_low_lexical,stackoverflow,16,0.834375
+bright,2,combined_overlap_lexical,low_overlap_low_lexical,sustainable_living,3,-1.7699999999999967
+dl19,1,overlap,"(-0.001, 0.4]",dl19,21,1.429047619047617
+dl19,1,overlap,"(0.4, 0.6]",dl19,10,2.805999999999999
+dl19,1,overlap,"(0.6, 1.0]",dl19,12,-1.1791666666666643
+dl19,1,lexical_novelty,"(0.918, 0.974]",dl19,16,2.4299999999999997
+dl19,1,lexical_novelty,"(0.974, 0.981]",dl19,13,1.6061538461538458
+dl19,1,lexical_novelty,"(0.981, 0.995]",dl19,14,-1.1314285714285721
+dl19,1,semantic_novelty,"(0.0387, 0.221]",dl19,13,0.7561538461538476
+dl19,1,semantic_novelty,"(0.221, 0.334]",dl19,13,1.0184615384615379
+dl19,1,semantic_novelty,"(0.334, 0.728]",dl19,14,1.9471428571428542
+dl19,1,combined_overlap_lexical,high_overlap_high_lexical,dl19,11,-0.06454545454545352
+dl19,1,combined_overlap_lexical,high_overlap_low_lexical,dl19,11,1.32909090909091
+dl19,1,combined_overlap_lexical,low_overlap_high_lexical,dl19,10,-0.03500000000000295
+dl19,1,combined_overlap_lexical,low_overlap_low_lexical,dl19,11,2.7599999999999993
+dl19,2,overlap,"(0.599, 0.8]",dl19,17,0.2611764705882371
+dl19,2,overlap,"(0.8, 1.0]",dl19,26,0.5388461538461535
+dl19,2,lexical_novelty,"(0.256, 0.398]",dl19,15,0.7813333333333345
+dl19,2,lexical_novelty,"(0.398, 0.489]",dl19,13,0.1907692307692308
+dl19,2,lexical_novelty,"(0.489, 0.643]",dl19,15,0.2833333333333334
+dl19,2,semantic_novelty,"(0.11, 0.213]",dl19,5,1.170000000000002
+dl19,2,semantic_novelty,"(0.213, 0.303]",dl19,4,-1.359999999999995
+dl19,2,semantic_novelty,"(0.303, 0.447]",dl19,5,1.013999999999998
+dl19,2,combined_overlap_lexical,high_overlap_high_lexical,dl19,12,0.9483333333333309
+dl19,2,combined_overlap_lexical,high_overlap_low_lexical,dl19,14,0.18785714285714425
+dl19,2,combined_overlap_lexical,low_overlap_high_lexical,dl19,9,-0.3755555555555533
+dl19,2,combined_overlap_lexical,low_overlap_low_lexical,dl19,8,0.9775000000000014
+dl20,1,overlap,"(-0.001, 0.4]",dl20,25,0.44879999999999964
+dl20,1,overlap,"(0.4, 0.6]",dl20,13,-0.5238461538461568
+dl20,1,overlap,"(0.6, 1.0]",dl20,16,-1.28375
+dl20,1,lexical_novelty,"(0.908, 0.966]",dl20,18,-0.6205555555555562
+dl20,1,lexical_novelty,"(0.966, 0.981]",dl20,18,1.1838888888888892
+dl20,1,lexical_novelty,"(0.981, 0.997]",dl20,18,-1.459444444444447
+dl20,1,semantic_novelty,"(0.0352, 0.213]",dl20,17,2.1741176470588237
+dl20,1,semantic_novelty,"(0.213, 0.311]",dl20,15,-2.800000000000001
+dl20,1,semantic_novelty,"(0.311, 0.558]",dl20,17,0.03470588235294012
+dl20,1,combined_overlap_lexical,high_overlap_high_lexical,dl20,19,-0.14473684210526522
+dl20,1,combined_overlap_lexical,high_overlap_low_lexical,dl20,10,-2.46
+dl20,1,combined_overlap_lexical,low_overlap_high_lexical,dl20,8,-2.2874999999999996
+dl20,1,combined_overlap_lexical,low_overlap_low_lexical,dl20,17,1.7364705882352933
+dl20,2,overlap,"(0.599, 0.8]",dl20,26,1.5315384615384617
+dl20,2,overlap,"(0.8, 1.0]",dl20,28,0.7849999999999993
+dl20,2,lexical_novelty,"(0.258, 0.4]",dl20,18,1.4505555555555558
+dl20,2,lexical_novelty,"(0.4, 0.518]",dl20,18,0.9866666666666679
+dl20,2,lexical_novelty,"(0.518, 0.718]",dl20,18,0.996111111111109
+dl20,2,semantic_novelty,"(0.00641, 0.128]",dl20,8,0.2925000000000012
+dl20,2,semantic_novelty,"(0.128, 0.328]",dl20,8,3.168750000000001
+dl20,2,semantic_novelty,"(0.328, 0.685]",dl20,8,0.9749999999999975
+dl20,2,combined_overlap_lexical,high_overlap_high_lexical,dl20,10,0.5339999999999989
+dl20,2,combined_overlap_lexical,high_overlap_low_lexical,dl20,18,0.9244444444444438
+dl20,2,combined_overlap_lexical,low_overlap_high_lexical,dl20,17,1.4470588235294113
+dl20,2,combined_overlap_lexical,low_overlap_low_lexical,dl20,9,1.6911111111111123

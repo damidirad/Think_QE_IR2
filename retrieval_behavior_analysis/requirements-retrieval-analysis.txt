@@ -1,0 +1,8 @@
+# Additional dependencies for retrieval dynamics
+# and query difficulty analyses
+
+sentence-transformers==3.4.1
+numpy
+scipy
+statsmodels==0.14.4
+matplotlib

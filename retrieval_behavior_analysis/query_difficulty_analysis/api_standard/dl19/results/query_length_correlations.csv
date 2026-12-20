@@ -1,0 +1,6 @@
+dataset,aggregation,outcome,rho,p_raw,n_queries,n_domains,p_holm,significant
+dl19,pooled,ndcg_r0,-0.009149006148147747,0.9535675296619213,43,1,1.0,False
+dl19,pooled,gain_r1,0.054048330438217364,0.7306758095401518,43,1,1.0,False
+dl19,pooled,late_gain,-0.047038433855265904,0.7645369857636503,43,1,1.0,False
+dl19,pooled,total_gain,0.0754216389187642,0.6307405472323726,43,1,1.0,False
+dl19,pooled,oracle_round_1_3,-0.05162125879745203,0.7423463048884259,43,1,1.0,False

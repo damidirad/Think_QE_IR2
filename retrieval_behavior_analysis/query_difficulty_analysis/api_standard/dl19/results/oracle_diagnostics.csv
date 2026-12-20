@@ -1,0 +1,2 @@
+n_queries,initial_zero,all_zero,recovered,unchanged,ties,strict_r0,initial_zero_pct,persistent_zero_pct,recovery_pct,unchanged_pct,ties_pct,strict_r0_pct,oracle_gain_0_3,oracle_gain_1_3,savings_0_3_pct,savings_1_3_pct
+43,1,0,1,0,11,4,2.3255813953488373,0.0,100.0,0.0,25.581395348837212,9.30232558139535,1.3874418604651164,1.014186046511628,47.28682170542636,42.63565891472868

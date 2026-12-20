@@ -1,0 +1,17 @@
+dataset,method,min_round,group,n_queries,best_round,weighted_ndcg
+dl19,quantile,0,Zero,1,1,29.13
+dl19,quantile,0,Low,14,3,50.29714285714286
+dl19,quantile,0,Medium,14,3,69.17571428571434
+dl19,quantile,0,High,14,2,85.42428571428576
+dl19,quantile,1,Zero,1,1,29.13
+dl19,quantile,1,Low,14,3,50.29714285714286
+dl19,quantile,1,Medium,14,3,69.17571428571434
+dl19,quantile,1,High,14,2,85.42428571428576
+dl19,fixed,0,Zero,1,1,29.13
+dl19,fixed,0,Low,6,3,43.73833333333334
+dl19,fixed,0,Medium,14,3,56.66785714285716
+dl19,fixed,0,High,22,2,82.43545454545456
+dl19,fixed,1,Zero,1,1,29.13
+dl19,fixed,1,Low,6,3,43.73833333333334
+dl19,fixed,1,Medium,14,3,56.66785714285716
+dl19,fixed,1,High,22,2,82.43545454545456

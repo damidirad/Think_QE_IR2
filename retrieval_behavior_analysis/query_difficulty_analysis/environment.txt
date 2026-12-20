@@ -1,0 +1,5 @@
+Python: 3.10.22
+NumPy: 1.26.4
+Pandas: 2.3.3
+SciPy: 1.15.3
+Matplotlib: 3.10.9

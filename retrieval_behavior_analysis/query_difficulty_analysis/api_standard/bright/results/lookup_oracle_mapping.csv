@@ -1,0 +1,17 @@
+dataset,method,min_round,group,n_queries,best_round,weighted_ndcg
+bright,quantile,0,Zero,453,2,22.083200277193278
+bright,quantile,0,Low,99,2,44.61965299471329
+bright,quantile,0,Medium,99,1,62.27714946883096
+bright,quantile,0,High,98,1,84.34707509713014
+bright,quantile,1,Zero,453,2,22.083200277193278
+bright,quantile,1,Low,99,2,44.61965299471329
+bright,quantile,1,Medium,99,1,62.27714946883096
+bright,quantile,1,High,98,1,84.34707509713014
+bright,fixed,0,Zero,453,2,22.083200277193278
+bright,fixed,0,Low,98,2,44.45961386533152
+bright,fixed,0,Medium,94,1,60.756955697875725
+bright,fixed,0,High,104,1,84.3728759865009
+bright,fixed,1,Zero,453,2,22.083200277193278
+bright,fixed,1,Low,98,2,44.45961386533152
+bright,fixed,1,Medium,94,1,60.756955697875725
+bright,fixed,1,High,104,1,84.3728759865009
